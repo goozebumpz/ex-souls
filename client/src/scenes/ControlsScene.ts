@@ -9,8 +9,9 @@ import { fadeIn, fadeToScene } from './transition.ts';
 const COL_NAME = 28;
 const COL_KEYBOARD = 250;
 const COL_GAMEPAD = 380;
-const ROW_TOP = 50;
-const ROW_STEP = 17;
+const ROW_TOP = 44;
+/** Плотные строки: все действия помещаются на экран 270 px. */
+const ROW_STEP = 11;
 
 interface Row {
   action: Action | 'reset';
@@ -32,9 +33,9 @@ export class ControlsScene extends Phaser.Scene {
   create(): void {
     fadeIn(this);
     this.selected = 0;
-    addText(this, GAME_WIDTH / 2, 16, 'Управление', { size: 16 });
-    addText(this, COL_KEYBOARD, 34, 'Клавиатура / мышь', { color: COLORS.textDim, originX: 0 });
-    addText(this, COL_GAMEPAD, 34, 'Геймпад', { color: COLORS.textDim, originX: 0 });
+    addText(this, GAME_WIDTH / 2, 14, 'Управление', { size: 16 });
+    addText(this, COL_KEYBOARD, 31, 'Клавиатура / мышь', { color: COLORS.textDim, originX: 0 });
+    addText(this, COL_GAMEPAD, 31, 'Геймпад', { color: COLORS.textDim, originX: 0 });
 
     const left = { color: COLORS.text, originX: 0 };
     this.rows = REMAPPABLE_ACTIONS.map((action, i) => {
@@ -46,7 +47,7 @@ export class ControlsScene extends Phaser.Scene {
         gamepad: addText(this, COL_GAMEPAD, y, '', left),
       };
     });
-    const resetY = ROW_TOP + REMAPPABLE_ACTIONS.length * ROW_STEP + 4;
+    const resetY = ROW_TOP + REMAPPABLE_ACTIONS.length * ROW_STEP + 3;
     this.rows.push({
       action: 'reset',
       name: addText(this, COL_NAME, resetY, 'Сбросить по умолчанию', left),
@@ -108,9 +109,11 @@ export class ControlsScene extends Phaser.Scene {
       if (row.action === 'reset') return;
       const waiting = active && input.isCapturing;
       row.keyboard?.setText(
-        waiting ? '...' : input.labels(row.action, 'keyboardMouse').join(' / '),
+        waiting ? '...' : input.labels(row.action, 'keyboardMouse').join(' / ') || '—',
       );
-      row.gamepad?.setText(waiting ? '...' : input.labels(row.action, 'gamepad').join(' / '));
+      row.gamepad?.setText(
+        waiting ? '...' : input.labels(row.action, 'gamepad').join(' / ') || '—',
+      );
       row.keyboard?.setColor(color);
       row.gamepad?.setColor(color);
     });

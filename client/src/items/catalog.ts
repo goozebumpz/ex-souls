@@ -1,0 +1,114 @@
+/** Максимум в одной стопке инвентаря вылазки (PRD §10). */
+export const MAX_STACK = 20;
+
+export type ConsumableEffect =
+  | { kind: 'heal'; amount: number }
+  /** Снижает заражение (T-203/T-204). */
+  | { kind: 'cureInfection'; amount: number }
+  /** Восстанавливает ману (T-401). */
+  | { kind: 'restoreMana'; amount: number };
+
+interface ItemBase {
+  name: string;
+  description: string;
+  /** Сколько штук в стопке (не больше MAX_STACK). */
+  stack: number;
+  /** Цвет иконки-плейсхолдера. */
+  color: number;
+  /** Короткая подпись на иконке. */
+  glyph: string;
+}
+
+export type ItemDef =
+  | (ItemBase & { kind: 'weapon'; damage: number })
+  | (ItemBase & { kind: 'armor' /** Доля снижаемого урона 0…1. */; reduction: number })
+  | (ItemBase & { kind: 'consumable'; effect: ConsumableEffect; useMs: number })
+  | (ItemBase & { kind: 'resource' });
+
+/**
+ * Предметы MVP. Позже — схема в shared/ (T-004) и конфиг с сервера (T-604).
+ */
+export const ITEMS = {
+  rusty_cleaver: {
+    kind: 'weapon',
+    name: 'Ржавый тесак',
+    description: 'Им рубили мясо для общей кухни. Теперь рубят то, что от людей осталось.',
+    stack: 1,
+    color: 0x9a9a9a,
+    glyph: 'Т',
+    damage: 11,
+  },
+  forester_axe: {
+    kind: 'weapon',
+    name: 'Топор лесника',
+    description: 'Тяжелее тесака. Рукоять стёрта под чужую ладонь.',
+    stack: 1,
+    color: 0xb0a080,
+    glyph: 'Ст',
+    damage: 14,
+  },
+  forester_jacket: {
+    kind: 'armor',
+    name: 'Куртка лесника',
+    description: 'Пропахла дымом очага. Тлен не любит этот запах.',
+    stack: 1,
+    color: 0x6a5a3a,
+    glyph: 'К',
+    reduction: 0.1,
+  },
+  plantain_draught: {
+    kind: 'consumable',
+    name: 'Отвар подорожника',
+    description: 'Горький и тёплый. Затягивает раны, но не возвращает того, что забрал Тлен.',
+    stack: 10,
+    color: 0x5f9e4a,
+    glyph: 'О',
+    effect: { kind: 'heal', amount: 30 },
+    useMs: 700,
+  },
+  antidote: {
+    kind: 'consumable',
+    name: 'Противоядие',
+    description: 'Чистая соль и зола. Отгоняет Тлен на время.',
+    stack: 10,
+    color: 0xd9d0b0,
+    glyph: 'П',
+    effect: { kind: 'cureInfection', amount: 40 },
+    useMs: 700,
+  },
+  wood: {
+    kind: 'resource',
+    name: 'Дерево',
+    description: 'Сухие ветки и обломки заборов.',
+    stack: MAX_STACK,
+    color: 0x7a5a3a,
+    glyph: 'Д',
+  },
+  iron_ore: {
+    kind: 'resource',
+    name: 'Железная руда',
+    description: 'Тяжёлая и холодная. Печь сделает из неё металл.',
+    stack: MAX_STACK,
+    color: 0x6a6a7a,
+    glyph: 'Ж',
+  },
+  herb: {
+    kind: 'resource',
+    name: 'Трава',
+    description: 'Растёт там, где Тлен ещё не дошёл до корней.',
+    stack: MAX_STACK,
+    color: 0x4a8a4a,
+    glyph: 'Тр',
+  },
+} satisfies Record<string, ItemDef>;
+
+export type ItemId = keyof typeof ITEMS;
+
+export function item(id: ItemId): ItemDef {
+  return ITEMS[id];
+}
+
+/** Размер стопки в инвентаре вылазки. */
+export function stackLimit(id: ItemId): number {
+  return Math.min(ITEMS[id].stack, MAX_STACK);
+}

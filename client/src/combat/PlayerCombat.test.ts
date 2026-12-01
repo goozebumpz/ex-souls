@@ -250,3 +250,48 @@ describe('блок и парирование', () => {
     expect(c.state.kind).toBe('idle');
   });
 });
+
+describe('экипировка и предметы', () => {
+  it('урон ударов берётся из оружия', () => {
+    const c = new PlayerCombat();
+    c.weaponDamage = 14;
+    tap(c);
+    run(c, COMBAT.light.windupMs);
+    expect(c.activeSwing?.damage).toBe(14);
+  });
+
+  it('броня снижает пропущенный урон', () => {
+    const c = new PlayerCombat();
+    c.armorReduction = 0.1;
+    c.receiveHit(20, { x: 1, y: 0 });
+    expect(c.health.current).toBeCloseTo(COMBAT.player.hp - 18);
+  });
+
+  it('использование предмета завершается эффектом и замедляет ходьбу', () => {
+    const c = new PlayerCombat();
+    let done = 0;
+    expect(c.startUse(700, () => done++)).toBe(true);
+    expect(c.moveMultiplier).toBeLessThan(1);
+    run(c, 690);
+    expect(done).toBe(0);
+    run(c, 20);
+    expect(done).toBe(1);
+    expect(c.state.kind).toBe('idle');
+  });
+
+  it('удар по игроку прерывает использование — эффекта нет', () => {
+    const c = new PlayerCombat();
+    let done = 0;
+    c.startUse(700, () => done++);
+    run(c, 300);
+    c.receiveHit(10, { x: 1, y: 0 });
+    run(c, 1000);
+    expect(done).toBe(0);
+  });
+
+  it('во время удара предмет не используется', () => {
+    const c = new PlayerCombat();
+    tap(c);
+    expect(c.startUse(700, () => {})).toBe(false);
+  });
+});

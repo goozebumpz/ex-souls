@@ -47,6 +47,8 @@ export class InputController {
   private readonly suppressedButtons = new Set<number>();
   private current = new Set<Action>();
   private previous = new Set<Action>();
+  /** Нажатия, уже обработанные в этом кадре (см. consume). */
+  private readonly consumed = new Set<Action>();
   private pad: PadSnapshot = EMPTY_PAD;
   private device: Device = 'keyboardMouse';
   private readonly deviceListeners = new Set<(device: Device) => void>();
@@ -55,7 +57,12 @@ export class InputController {
 
   /** Подключает DOM-слушатели. `surface` — элемент с игрой: на нём глушится контекстное меню (ПКМ — блок). */
   attach(surface: HTMLElement): void {
-    window.addEventListener('keydown', (e) => this.press(e.code, e.repeat));
+    window.addEventListener('keydown', (e) => {
+      // Привязанные клавиши не должны делать браузерное (Tab — фокус, Space/стрелки — прокрутка).
+      // Сочетания с Ctrl/Cmd/Alt не трогаем, чтобы не ломать горячие клавиши браузера.
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && this.isBound(e.code)) e.preventDefault();
+      this.press(e.code, e.repeat);
+    });
     window.addEventListener('keyup', (e) => this.release(e.code));
     window.addEventListener('mousedown', (e) => this.press(`Mouse${e.button}`, false));
     window.addEventListener('mouseup', (e) => this.release(`Mouse${e.button}`));
@@ -88,6 +95,7 @@ export class InputController {
 
     this.previous = this.current;
     this.current = resolveActions(this.bindings, { keys, buttons, leftStick: this.pad.left });
+    this.consumed.clear();
   }
 
   isDown(action: Action): boolean {
@@ -95,7 +103,16 @@ export class InputController {
   }
 
   justPressed(action: Action): boolean {
-    return this.current.has(action) && !this.previous.has(action);
+    return this.current.has(action) && !this.previous.has(action) && !this.consumed.has(action);
+  }
+
+  /**
+   * Помечает нажатие обработанным: до конца кадра justPressed для этих действий вернёт false.
+   * Нужно, когда несколько сцен слушают одну клавишу (Phaser обновляет сцены сверху вниз):
+   * например, окно закрылось по Esc — сцена под ним не должна в том же кадре уйти в меню.
+   */
+  consume(...actions: Action[]): void {
+    for (const action of actions) this.consumed.add(action);
   }
 
   justReleased(action: Action): boolean {
@@ -178,6 +195,10 @@ export class InputController {
     }
     this.keysDown.add(code);
     this.tapped.add(code);
+  }
+
+  private isBound(code: string): boolean {
+    return Object.values(this.bindings.keyboardMouse).some((codes) => codes.includes(code));
   }
 
   private release(code: string): void {

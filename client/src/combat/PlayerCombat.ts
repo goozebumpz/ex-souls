@@ -29,7 +29,9 @@ export type CombatState =
   | { kind: 'roll'; dir: Vector; elapsedMs: number }
   | { kind: 'rollRecovery'; elapsedMs: number }
   | { kind: 'blocking'; heldMs: number; dir: Vector; canParry: boolean }
-  | { kind: 'stagger'; remainingMs: number };
+  | { kind: 'stagger'; remainingMs: number }
+  /** Использует предмет (отвар и т. п.): эффект — по окончании, удар по игроку прерывает. */
+  | { kind: 'using'; elapsedMs: number; durationMs: number; onDone: () => void };
 
 export interface CombatInput {
   /** Кнопка атаки зажата сейчас. */
@@ -59,6 +61,10 @@ export class PlayerCombat {
   state: CombatState = { kind: 'idle' };
   readonly stamina: Stamina;
   readonly health: Health;
+  /** Базовый урон лёгкого удара — от экипированного оружия. */
+  weaponDamage: number = COMBAT.light.damage;
+  /** Доля урона, которую срезает броня (0…1). */
+  armorReduction = 0;
   private prevAttackDown = false;
   /** Возраст отложенного нажатия, мс; null — нажатия нет. */
   private bufferedAttack: number | null = null;
@@ -151,7 +157,28 @@ export class PlayerCombat {
         s.remainingMs -= dtMs;
         if (s.remainingMs <= 0) this.state = { kind: 'idle' };
         return;
+
+      case 'using':
+        s.elapsedMs += dtMs;
+        if (s.elapsedMs >= s.durationMs) {
+          this.state = { kind: 'idle' };
+          s.onDone();
+        }
+        return;
     }
+  }
+
+  /** Начать использование предмета. Только из свободного состояния; false — сейчас нельзя. */
+  startUse(durationMs: number, onDone: () => void): boolean {
+    if (this.state.kind !== 'idle' || this.health.dead) return false;
+    this.state = { kind: 'using', elapsedMs: 0, durationMs, onDone };
+    return true;
+  }
+
+  /** Прогресс использования 0…1 (null — ничего не использует). */
+  get useProgress(): number | null {
+    const s = this.state;
+    return s.kind === 'using' ? Math.min(1, s.elapsedMs / s.durationMs) : null;
   }
 
   /**
@@ -219,6 +246,8 @@ export class PlayerCombat {
         return m.rollRecovery;
       case 'blocking':
         return m.blocking;
+      case 'using':
+        return m.using;
       case 'roll':
       case 'stagger':
         return 0;
@@ -273,7 +302,15 @@ export class PlayerCombat {
     }
     const l = COMBAT.light;
     const multiplier = l.comboMultipliers[step - 1] ?? 1;
-    this.startSwing('light', step, l.damage * multiplier, aim, l.reach, l.radius, 'windup');
+    this.startSwing(
+      'light',
+      step,
+      this.weaponDamage * multiplier,
+      aim,
+      l.reach,
+      l.radius,
+      'windup',
+    );
   }
 
   private startHeavy(aim: Vector): void {
@@ -282,7 +319,7 @@ export class PlayerCombat {
       return;
     }
     const h = COMBAT.heavy;
-    const damage = COMBAT.light.damage * h.damageMultiplier;
+    const damage = this.weaponDamage * h.damageMultiplier;
     // Заряд и был замахом — удар сразу активен.
     this.startSwing('heavy', 0, damage, aim, h.reach, h.radius, 'active');
   }
@@ -325,7 +362,7 @@ export class PlayerCombat {
   }
 
   private takeDamage(damage: number, staggerMs: number): void {
-    this.health.damage(damage);
+    this.health.damage(damage * (1 - this.armorReduction));
     this.bufferedAttack = null;
     this.bufferedRoll = null;
     this.state = { kind: 'stagger', remainingMs: staggerMs };

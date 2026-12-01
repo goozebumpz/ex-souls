@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { COMBAT } from '../combat/config.ts';
 import { type HitOutcome, PlayerCombat, type Swing } from '../combat/PlayerCombat.ts';
 import { COLORS, DEBUG, MAX_FRAME_MS, PLAYER_SPEED } from '../config.ts';
+import type { Action } from '../input/index.ts';
 import { input } from '../input/index.ts';
+import { type ItemId, item } from '../items/catalog.ts';
+import { session } from '../state/session.ts';
 import { floatText } from '../ui/floatText.ts';
 import type { Vector } from './movement.ts';
 
@@ -59,23 +62,32 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Вызывать из update() сцены. */
   tick(deltaMs: number): void {
     const dt = Math.min(deltaMs, MAX_FRAME_MS);
-    const move = input.move();
+    // Открыто окно — персонаж стоит и не реагирует на ввод (мир при этом не на паузе).
+    const controls = !session.modalOpen;
+    const held = (a: Action) => controls && input.isDown(a);
+    const pressed = (a: Action) => controls && input.justPressed(a);
+    const move = controls ? input.move() : { x: 0, y: 0 };
     const moveDir = normalize(move);
     if (moveDir) this.facing = moveDir;
 
+    const { equipment } = session;
+    this.combat.weaponDamage = equipment.weaponDamage ?? COMBAT.light.damage;
+    this.combat.armorReduction = equipment.armorReduction;
+
     this.combat.update(dt, {
-      attackDown: input.isDown('attack'),
-      rollPressed: input.justPressed('roll'),
-      blockDown: input.isDown('block'),
+      attackDown: held('attack'),
+      rollPressed: pressed('roll'),
+      blockDown: held('block'),
       aim: this.aimDirection(moveDir),
       rollDir: moveDir ?? this.facing,
     });
+    if (controls) this.handleQuickSlots(pressed);
 
     const roll = this.combat.rollVelocity;
     if (roll) {
       this.setVelocity(roll.x, roll.y);
     } else {
-      const speed = this.moveSpeed(moveDir !== null, dt);
+      const speed = this.moveSpeed(moveDir !== null && controls, dt);
       this.setVelocity(move.x * speed, move.y * speed);
     }
     this.stamina.update(dt);
@@ -86,16 +98,70 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Удар по игроку от атакующего в точке `from`. */
   receiveHit(damage: number, from: { x: number; y: number }): HitOutcome {
     const toAttacker = normalize({ x: from.x - this.x, y: from.y - this.y }) ?? this.facing;
+    const before = this.health.current;
     const outcome = this.combat.receiveHit(damage, toAttacker);
     if (outcome === 'hit' || outcome === 'guardBroken') {
       this.hurtMs = HURT_FLASH_MS;
-      floatText(this.scene, this.x, this.y - 12, `-${Math.round(damage)}`, {
+      // Показываем урон после брони.
+      floatText(this.scene, this.x, this.y - 12, `-${Math.round(before - this.health.current)}`, {
         color: COLORS.text,
       });
     }
     const label = OUTCOME_TEXT[outcome];
     if (label) floatText(this.scene, this.x, this.y - 20, label.text, { color: label.color });
     return outcome;
+  }
+
+  /** 1–4 — использовать слот; геймпад: Y — следующий слот, X — использовать выбранный. */
+  private handleQuickSlots(pressed: (a: Action) => boolean): void {
+    const { quick } = session;
+    const direct = (['quick1', 'quick2', 'quick3', 'quick4'] as const).findIndex((a) => pressed(a));
+    if (direct !== -1) {
+      quick.selected = direct;
+      this.useQuickSlot(direct);
+    }
+    if (pressed('cycleQuick')) quick.cycle();
+    if (pressed('useQuick')) this.useQuickSlot(quick.selected);
+  }
+
+  private useQuickSlot(index: number): void {
+    const id = session.quick.slots[index];
+    if (!id) return;
+    if (session.inventory.count(id) === 0) {
+      floatText(this.scene, this.x, this.y - 16, 'закончилось', { color: COLORS.textDim });
+      return;
+    }
+    this.useItem(id);
+  }
+
+  /** Начать использование расходника (из быстрого слота или инвентаря). false — сейчас нельзя. */
+  useItem(id: ItemId): boolean {
+    const def = item(id);
+    if (def.kind !== 'consumable' || session.inventory.count(id) === 0) return false;
+    return this.combat.startUse(def.useMs, () => this.applyConsumable(id));
+  }
+
+  /** Эффект расходника. Предмет тратится только при успешном использовании. */
+  private applyConsumable(id: ItemId): void {
+    const def = item(id);
+    if (def.kind !== 'consumable' || session.inventory.remove(id, 1) === 0) return;
+    const { effect } = def;
+    switch (effect.kind) {
+      case 'heal': {
+        const before = this.health.current;
+        this.health.heal(effect.amount);
+        const healed = Math.round(this.health.current - before);
+        floatText(this.scene, this.x, this.y - 12, `+${healed}`, { color: COLORS.heal });
+        return;
+      }
+      case 'cureInfection':
+        // Шкала заражения появится в T-203.
+        floatText(this.scene, this.x, this.y - 12, 'заражения нет', { color: COLORS.textDim });
+        return;
+      case 'restoreMana':
+        floatText(this.scene, this.x, this.y - 12, 'маны нет', { color: COLORS.textDim });
+        return;
+    }
   }
 
   /** Хитбокс удара: круг перед игроком. */
@@ -141,6 +207,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       case 'stagger':
         this.setTint(COLORS.playerHurt);
         return;
+      case 'using': {
+        // Кольцо использования предмета.
+        const progress = this.combat.useProgress ?? 0;
+        this.fx.lineStyle(2, COLORS.useRing, 0.9);
+        this.fx.beginPath();
+        this.fx.arc(this.x, this.y, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        this.fx.strokePath();
+        return;
+      }
       case 'blocking': {
         // Щит: дуга спереди; в окне парирования — яркая.
         const angle = Math.atan2(s.dir.y, s.dir.x);

@@ -4,6 +4,7 @@ export const SceneKey = {
   Controls: 'Controls',
   Home: 'Home',
   Location: 'Location',
+  Inventory: 'Inventory',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

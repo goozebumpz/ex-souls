@@ -6,7 +6,10 @@ import { Player } from '../entities/Player.ts';
 import { Projectile } from '../entities/Projectile.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { input } from '../input/index.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
+import { session } from '../state/session.ts';
+import { QuickBar } from '../ui/QuickBar.ts';
 import { StatBars } from '../ui/StatBars.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
@@ -21,6 +24,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private mobs: Mob[] = [];
   private projectiles: Projectile[] = [];
   private bars!: StatBars;
+  private quickBar!: QuickBar;
 
   /** Ключ Tiled-карты для этой сцены. */
   protected abstract mapKey(): string;
@@ -42,6 +46,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.mobs, this.mobs);
     this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
     this.bars = new StatBars(this);
+    this.quickBar = new QuickBar(this);
+    // Сцена уходит (смерть, выход) — окно инвентаря закрывается вместе с ней.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scene.stop(SceneKey.Inventory);
+      session.modalOpen = false;
+    });
 
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
   }
@@ -54,6 +64,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.resolvePlayerHits();
     this.bars.draw(this.player.health.ratio, this.player.stamina.ratio);
+    this.quickBar.draw();
+    if (!session.modalOpen && input.justPressed('inventory')) {
+      input.consume('inventory');
+      session.modalOpen = true;
+      this.scene.launch(SceneKey.Inventory, { player: this.player });
+    }
 
     // Временно: при смерти — домой с полным HP. Труп и потеря инвентаря — T-205.
     if (this.player.health.dead) {

@@ -9,7 +9,7 @@ export const COMBAT = {
   inputBufferMs: 200,
 
   light: {
-    /** Базовый урон оружия: моб сложности 1 (HP 40) умирает за 3–4 лёгких удара. */
+    /** Урон без оружия в руках; с оружием — урон оружия. Моб сложности 1 (HP 40) — 3–4 лёгких удара. */
     damage: 11,
     /** Множители урона по шагам комбо. */
     comboMultipliers: [1, 1, 1.4],
@@ -80,5 +80,7 @@ export const COMBAT = {
     attackRecovery: 0.4,
     rollRecovery: 0.5,
     blocking: 0.5,
+    /** Пьёт отвар и т. п. */
+    using: 0.3,
   },
 } as const;

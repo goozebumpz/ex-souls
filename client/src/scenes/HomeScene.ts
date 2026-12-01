@@ -1,5 +1,6 @@
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
+import { session } from '../state/session.ts';
 import { bindDeviceText, moveLabel } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { ExplorationScene } from './ExplorationScene.ts';
@@ -29,12 +30,13 @@ export class HomeScene extends ExplorationScene {
       hint,
       () =>
         `${moveLabel()} ходить  ${input.label('run')} бег  ${input.label('attack')} удар/удерж.  ` +
-        `${input.label('block')} блок  ${input.label('roll')} перекат  ${input.label('pause')} меню`,
+        `${input.label('block')} блок  ${input.label('roll')} перекат  ` +
+        `${input.label('inventory')} инвентарь  ${input.label('pause')} меню`,
     );
   }
 
   update(time: number, delta: number): void {
     super.update(time, delta);
-    if (input.justPressed('pause')) fadeToScene(this, SceneKey.MainMenu);
+    if (!session.modalOpen && input.justPressed('pause')) fadeToScene(this, SceneKey.MainMenu);
   }
 }

@@ -24,6 +24,8 @@ export const COLORS = {
   stunned: 0x6080d0,
   mobWindup: 0xd04030,
   mobAlert: '#d04030',
+  heal: '#7fc06a',
+  useRing: 0x7fc06a,
   barBackground: 0x0b0908,
   hp: 0xb03a2e,
   stamina: 0x5f9e4a,
