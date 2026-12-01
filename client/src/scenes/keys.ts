@@ -9,6 +9,7 @@ export const SceneKey = {
   Storage: 'Storage',
   Workbench: 'Workbench',
   Seeds: 'Seeds',
+  LocationSelect: 'LocationSelect',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

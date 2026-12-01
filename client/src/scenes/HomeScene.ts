@@ -36,7 +36,7 @@ export class HomeScene extends ExplorationScene {
       this,
       addText(this, GAME_WIDTH / 2, 14, 'Дом — окраина леса', { size: 16, hud: true }),
     );
-    // Временно: дорога на правом краю ведёт сразу в деревню. Экран выбора локации — T-202.
+    // Дорога на правом краю открывает экран выбора локации (T-202).
     // Под названием: внизу слева — быстрые слоты.
     const hint = addText(this, GAME_WIDTH / 2, 50, '', {
       color: COLORS.textDim,

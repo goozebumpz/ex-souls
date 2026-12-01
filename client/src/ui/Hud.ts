@@ -205,7 +205,7 @@ export function notEnoughEnergyText(
   const missing = cost - have;
   const minutes = Math.ceil((missing * ENERGY.regenIntervalMs) / 60_000);
   const advice = food
-    ? `Съешьте ${food.toLowerCase()} из инвентаря`
+    ? `В инвентаре есть еда (${food}) — поешьте`
     : 'Приготовьте еду на кухне, соберите урожай';
   return `Не хватает энергии: нужно ${cost}, есть ${have}.\n${advice} или подождите ~${minutes} мин.`;
 }

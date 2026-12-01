@@ -27,6 +27,8 @@ export function itemStats(def: ItemDef): string {
       break;
     case 'resource':
       return 'Ресурс · для крафта дома';
+    case 'key':
+      return 'Ключ · открывает локацию';
     case 'lore':
       return 'Памятная вещь';
   }

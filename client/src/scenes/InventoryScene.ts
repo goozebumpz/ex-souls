@@ -265,6 +265,9 @@ export class InventoryScene extends Phaser.Scene {
             : (useBlockReason(stack.id) ?? 'Сейчас нельзя'),
         );
         return;
+      case 'key':
+        this.setStatus('Ключ. Достаточно иметь его при себе или в сейфе');
+        return;
       case 'lore':
         this.setStatus('Памятная вещь. Кому-то она была дорога');
         return;

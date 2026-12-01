@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.ts';
-import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../death/corpse.ts';
+import { dropInventoryOnDeath, type LocationSnapshot } from '../death/corpse.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
@@ -24,7 +24,7 @@ import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { isItemId } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
-import { locationInfo } from '../locations/config.ts';
+import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { session } from '../state/session.ts';
@@ -146,6 +146,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Storage);
       this.scene.stop(SceneKey.Workbench);
       this.scene.stop(SceneKey.Seeds);
+      this.scene.stop(SceneKey.LocationSelect);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
       session.persist();
@@ -497,23 +498,29 @@ export abstract class ExplorationScene extends Phaser.Scene {
       fadeToScene(this, SceneKey.Location, { locationId: exit.target });
       return;
     }
-    // Из дома: бесплатно — забег за вещами, иначе — за энергию.
-    const terms = this.entryTermsFor(exit.target, info.energyCost);
-    if (terms.kind === 'corpseRun') {
-      fadeToScene(this, SceneKey.Location, { locationId: exit.target, corpseRun: true });
+    // Из дома — экран выбора локации (T-202): условия, стоимость, забег за вещами.
+    session.modalOpen = true;
+    this.scene.launch(SceneKey.LocationSelect, {
+      preselect: exit.target,
+      onEnter: (locationId: LocationId, corpseRun: boolean) =>
+        this.enterLocation(locationId, corpseRun),
+    });
+  }
+
+  /** Вход из экрана выбора: забег за вещами бесплатный, иначе — за энергию. */
+  private enterLocation(locationId: LocationId, corpseRun: boolean): void {
+    if (corpseRun) {
+      fadeToScene(this, SceneKey.Location, { locationId, corpseRun: true });
       return;
     }
-    if (!session.spendEnergy(terms.cost)) {
+    const cost = LOCATIONS[locationId].energyCost;
+    if (!session.spendEnergy(cost)) {
       this.hud.toast(
-        notEnoughEnergyText(terms.cost, session.energy.current(clock.now()), foodInInventory()),
+        notEnoughEnergyText(cost, session.energy.current(clock.now()), foodInInventory()),
       );
       return;
     }
-    fadeToScene(this, SceneKey.Location, { locationId: exit.target });
-  }
-
-  private entryTermsFor(locationId: string, cost: number) {
-    return entryTerms(locationId, cost, session.corpse, session.inventory.usedSlots === 0);
+    fadeToScene(this, SceneKey.Location, { locationId });
   }
 
   /** Табличка у выхода из дома: куда ведёт и сколько стоит. */
@@ -535,19 +542,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.updateExitSigns();
   }
 
-  /** Условия входа показываются до входа (PRD §4): забег за вещами бесплатный, с вещами — нет. */
+  /** Дорога ведёт к экрану выбора; если есть останки — напоминание, где они (PRD §4). */
   private updateExitSigns(): void {
-    for (const { exit, text } of this.exitSigns) {
-      const info = locationInfo(exit.target);
-      if (!info) continue;
-      const terms = this.entryTermsFor(exit.target, info.energyCost);
-      const line =
-        terms.kind === 'corpseRun'
-          ? 'забег за вещами: бесплатно'
-          : terms.kind === 'paidWithItems'
-            ? `энергия ${terms.cost}\nза вещами бесплатно — с пустым инвентарём`
-            : `энергия ${terms.cost}`;
-      text.setText(`${info.name} · ${line}`);
+    const corpse = session.corpse;
+    const place = corpse ? (locationInfo(corpse.locationId)?.name ?? corpse.locationId) : null;
+    for (const { text } of this.exitSigns) {
+      text.setText(place ? `Дорога · выбор локации\nостанки: ${place}` : 'Дорога · выбор локации');
     }
   }
 }

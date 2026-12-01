@@ -29,7 +29,9 @@ export type ItemDef =
   | (ItemBase & { kind: 'consumable'; effect: ConsumableEffect; useMs: number })
   | (ItemBase & { kind: 'resource' })
   /** Лорный предмет: ничего не делает, рассказывает историю (PRD §11). */
-  | (ItemBase & { kind: 'lore' });
+  | (ItemBase & { kind: 'lore' })
+  /** Предмет-ключ: открывает локацию (PRD §9.2). */
+  | (ItemBase & { kind: 'key' });
 
 /**
  * Предметы MVP. Позже — схема в shared/ (T-004) и конфиг с сервера (T-604).
@@ -180,6 +182,14 @@ export const ITEMS = {
     stack: 1,
     color: 0xc0a050,
     glyph: 'Кл',
+  },
+  crypt_seal: {
+    kind: 'key',
+    name: 'Печать склепа',
+    description: 'Холодный восковой круг с оттиском колокола. Открывает путь к Чумному хранителю.',
+    stack: 1,
+    color: 0xa04a4a,
+    glyph: 'Пч',
   },
   iron_ingot: {
     kind: 'resource',
