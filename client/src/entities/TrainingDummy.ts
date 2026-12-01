@@ -23,6 +23,10 @@ export class TrainingDummy extends Phaser.GameObjects.Sprite implements Hittable
     scene.physics.add.existing(this, true);
   }
 
+  isAlive(): boolean {
+    return true;
+  }
+
   hitArea(): Phaser.Geom.Rectangle {
     return new Phaser.Geom.Rectangle(this.home.x - SIZE / 2, this.home.y - SIZE / 2, SIZE, SIZE);
   }

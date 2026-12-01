@@ -1699,6 +1699,11 @@
        "name": "collides",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "opaque",
+       "type": "bool",
+       "value": true
       }
      ]
     },
@@ -1719,6 +1724,11 @@
      "properties": [
       {
        "name": "collides",
+       "type": "bool",
+       "value": true
+      },
+      {
+       "name": "opaque",
        "type": "bool",
        "value": true
       }

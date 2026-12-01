@@ -10,6 +10,8 @@ export interface Hit {
 
 /** Всё, по чему может попасть удар игрока: манекены, позже мобы (T-106). */
 export interface Hittable {
+  /** Мёртвые цели удары не получают. */
+  isAlive(): boolean;
   hitArea(): Phaser.Geom.Rectangle;
   takeHit(hit: Hit): void;
 }

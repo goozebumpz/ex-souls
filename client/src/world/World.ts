@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { NavGrid } from './NavGrid.ts';
 
 /** Имя тайлсета в Tiled-картах и ключ его текстуры (загружается в BootScene). */
 export const TILESET_NAME = 'placeholder';
@@ -14,6 +15,12 @@ export interface Exit {
   target: string;
 }
 
+export interface MobSpawn {
+  pos: Phaser.Math.Vector2;
+  /** Тип моба из свойства `type` (по умолчанию husk). */
+  type: string;
+}
+
 export interface World {
   map: Phaser.Tilemaps.Tilemap;
   walls: Phaser.Tilemaps.TilemapLayer;
@@ -23,14 +30,19 @@ export interface World {
   dummies: Phaser.Math.Vector2[];
   /** Точки манекенов-спаррингов (бьют в ответ). */
   sparrings: Phaser.Math.Vector2[];
+  mobs: MobSpawn[];
+  /** Сетка проходимости для поиска пути мобов. */
+  nav: NavGrid;
 }
 
 /**
  * Строит мир из Tiled-карты. Ожидаемая структура карты:
  * - слой `ground` — пол;
- * - слой `walls` — препятствия, тайлы со свойством `collides`;
+ * - слой `walls` — препятствия, тайлы со свойством `collides`; `opaque` — ещё и закрывают обзор
+ *   (стены, деревья; вода — нет);
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
- *   точки `dummy` (тренировочный манекен) и `sparring` (манекен, который бьёт в ответ).
+ *   точки `dummy` (тренировочный манекен), `sparring` (манекен, который бьёт в ответ),
+ *   `mob` со строковым свойством `type`.
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -64,14 +76,44 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
   const points = (name: string) =>
     objects.filter((o) => o.name === name).map((o) => new Phaser.Math.Vector2(o.x, o.y));
 
+  const nav = new NavGrid(map.width, map.height, map.tileWidth, (tx, ty) =>
+    Boolean(walls.getTileAt(tx, ty)?.collides),
+  );
+
   return {
     map,
     walls,
+    nav,
     spawn: new Phaser.Math.Vector2(spawnObj.x, spawnObj.y),
     exits,
     dummies: points('dummy'),
     sparrings: points('sparring'),
+    mobs: objects
+      .filter((o) => o.name === 'mob')
+      .map((o) => ({
+        pos: new Phaser.Math.Vector2(o.x, o.y),
+        type: String(readProperty(o, 'type') ?? 'husk'),
+      })),
   };
+}
+
+/** Шаг проверки прямой видимости, px. */
+const SIGHT_STEP = 4;
+
+/** Есть ли прямая видимость между точками: луч не проходит через непрозрачные тайлы (`opaque`). */
+export function hasLineOfSight(
+  walls: Phaser.Tilemaps.TilemapLayer,
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): boolean {
+  const distance = Math.hypot(b.x - a.x, b.y - a.y);
+  const steps = Math.ceil(distance / SIGHT_STEP);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const tile = walls.getTileAtWorldXY(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    if (tile?.properties?.opaque) return false;
+  }
+  return true;
 }
 
 function readProperty(obj: Phaser.Types.Tilemaps.TiledObject, name: string): unknown {

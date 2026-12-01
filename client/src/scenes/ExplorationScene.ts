@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { DEBUG } from '../config.ts';
+import { Mob } from '../entities/Mob.ts';
 import { Player } from '../entities/Player.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { StatBars } from '../ui/StatBars.ts';
-import { createWorld, type Exit, type World } from '../world/World.ts';
+import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
 
@@ -15,6 +17,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   protected player!: Player;
   protected hittables: Hittable[] = [];
   private sparrings: SparringDummy[] = [];
+  private mobs: Mob[] = [];
   private bars!: StatBars;
 
   /** Ключ Tiled-карты для этой сцены. */
@@ -30,8 +33,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.sparrings = this.world.sparrings.map(
       (p) => new SparringDummy(this, p.x, p.y, this.player),
     );
-    this.physics.add.collider(this.player, [...dummies, ...this.sparrings]);
-    this.hittables = [...dummies, ...this.sparrings];
+    this.mobs = this.spawnMobs();
+    const obstacles = [...dummies, ...this.sparrings];
+    this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
+    this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
+    this.physics.add.collider(this.mobs, this.mobs);
+    this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
     this.bars = new StatBars(this);
 
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
@@ -40,6 +47,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
+    for (const mob of this.mobs) mob.tick(delta);
     this.resolvePlayerHits();
     this.bars.draw(this.player.health.ratio, this.player.stamina.ratio);
 
@@ -58,13 +66,22 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (!swing) return;
     const circle = this.player.hitCircle(swing);
     for (const target of this.hittables) {
-      if (swing.hitTargets.has(target)) continue;
+      if (!target.isAlive() || swing.hitTargets.has(target)) continue;
       if (!Phaser.Geom.Intersects.CircleToRectangle(circle, target.hitArea())) continue;
       swing.hitTargets.add(target);
       target.takeHit({ damage: swing.damage, dir: swing.dir, kind: swing.kind });
       if (DEBUG)
         console.debug(`[combat] ${swing.kind} step=${swing.comboStep} dmg=${swing.damage}`);
     }
+  }
+
+  private spawnMobs(): Mob[] {
+    const canSee = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      hasLineOfSight(this.world.walls, a, b);
+    return this.world.mobs.map(({ pos, type }) => {
+      if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
+      return new Mob(this, pos.x, pos.y, MOB_TYPES[type], this.player, canSee, this.world.nav);
+    });
   }
 
   private leaveThrough(exit: Exit): void {

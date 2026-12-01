@@ -22,6 +22,8 @@ export const COLORS = {
   sparring: 0x7a5a8a,
   sparringWindup: 0xd04030,
   stunned: 0x6080d0,
+  mobWindup: 0xd04030,
+  mobAlert: '#d04030',
   barBackground: 0x0b0908,
   hp: 0xb03a2e,
   stamina: 0x5f9e4a,

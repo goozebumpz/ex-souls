@@ -52,6 +52,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.combat.health;
   }
 
+  isAlive(): boolean {
+    return !this.health.dead;
+  }
+
   /** Вызывать из update() сцены. */
   tick(deltaMs: number): void {
     const dt = Math.min(deltaMs, MAX_FRAME_MS);
