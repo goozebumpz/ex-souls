@@ -11,10 +11,12 @@ import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { input } from '../input/index.ts';
 import type { Stack } from '../items/Inventory.ts';
+import { locationInfo } from '../locations/config.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { session } from '../state/session.ts';
-import { Hud, type HudMode } from '../ui/Hud.ts';
+import { clock } from '../time/clock.ts';
+import { Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
@@ -33,6 +35,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private projectiles: Projectile[] = [];
   private hud!: Hud;
   private interactables: Interactable[] = [];
+  /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
+  private insideExit: Exit | null = null;
   private prompt!: Phaser.GameObjects.Text;
 
   /** Ключ Tiled-карты для этой сцены. */
@@ -61,6 +65,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
     this.hud = new Hud(this, this.hudMode());
     this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
+    this.insideExit = null;
+    this.labelExits();
     // Сцена уходит (смерть, выход) — окна закрываются вместе с ней.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SceneKey.Inventory);
@@ -94,8 +100,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
       fadeToScene(this, SceneKey.Home);
       return;
     }
-    const exit = this.world.exits.find((e) => e.area.contains(this.player.x, this.player.y));
-    if (exit) this.leaveThrough(exit);
+    const exit =
+      this.world.exits.find((e) => e.area.contains(this.player.x, this.player.y)) ?? null;
+    if (exit && exit !== this.insideExit) this.leaveThrough(exit);
+    this.insideExit = exit;
   }
 
   /** Активный удар игрока бьёт каждую цель в хитбоксе один раз за взмах. */
@@ -207,9 +215,31 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   private leaveThrough(exit: Exit): void {
     if (exit.target === 'home') {
+      // Обратная дорога уже оплачена входом (PRD §3).
       fadeToScene(this, SceneKey.Home);
-    } else {
-      fadeToScene(this, SceneKey.Location, { locationId: exit.target });
+      return;
+    }
+    const info = locationInfo(exit.target);
+    // Энергия тратится на выход из дома в вылазку.
+    if (info && this.hudMode() === 'home' && !session.spendEnergy(info.energyCost)) {
+      this.hud.toast(notEnoughEnergyText(info.energyCost, session.energy.current(clock.now())));
+      return;
+    }
+    fadeToScene(this, SceneKey.Location, { locationId: exit.target });
+  }
+
+  /** Табличка у выхода из дома: куда ведёт и сколько стоит. */
+  private labelExits(): void {
+    if (this.hudMode() !== 'home') return;
+    for (const exit of this.world.exits) {
+      const info = locationInfo(exit.target);
+      if (!info) continue;
+      const { centerX, centerY } = exit.area;
+      addText(this, centerX - 12, centerY, `${info.name} · энергия ${info.energyCost}`, {
+        originX: 1,
+        color: COLORS.accent,
+        hud: false,
+      }).setDepth(5);
     }
   }
 }

@@ -1,6 +1,9 @@
+import { Energy } from '../energy/Energy.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
+import { clock } from '../time/clock.ts';
+import { loadLocalSave, writeLocalSave } from './localSave.ts';
 import { Meter } from './Meter.ts';
 
 /**
@@ -16,13 +19,25 @@ export class GameSession {
   readonly mana = new Meter(50);
   /** Заражение в вылазке 0…100 (PRD §5.1). Рост и пороги — T-203. */
   readonly infection = new Meter(100, 0);
-  /** Энергия на вход в локации (PRD §3: максимум 100). Трата и регенерация — T-201. */
-  readonly energy = new Meter(100);
+  /** Энергия на вход в локации (PRD §3). Регенерация по реальному времени, в том числе офлайн. */
+  readonly energy = new Energy(loadLocalSave()?.energy ?? null, clock.now());
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */
   modalOpen = false;
 
   constructor() {
     this.giveStartingKit();
+  }
+
+  /** Списать энергию на вход в локацию. false — не хватает. */
+  spendEnergy(cost: number): boolean {
+    const ok = this.energy.trySpend(cost, clock.now());
+    if (ok) this.persist();
+    return ok;
+  }
+
+  /** Сохранить то, что должно пережить перезагрузку страницы (пока только энергию). */
+  persist(): void {
+    writeLocalSave({ version: 1, energy: this.energy.toSave(clock.now()) });
   }
 
   /** Стартовый набор. Пока нет лута (T-110) — заодно тестовые предметы. */

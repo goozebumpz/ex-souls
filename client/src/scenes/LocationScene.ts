@@ -1,15 +1,11 @@
 import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
+import { locationInfo } from '../locations/config.ts';
 import type { HudMode } from '../ui/Hud.ts';
 import { bindFadingHint, fadeAreaTitle } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { ExplorationScene } from './ExplorationScene.ts';
 import { type LocationSceneData, SceneKey } from './keys.ts';
-
-/** Временные названия до загрузки локаций из конфига (T-501). */
-const PLACEHOLDER_NAMES: Record<string, string> = {
-  village: 'Заражённая деревня',
-};
 
 /** Локация вылазки. Движок локаций из конфига — T-501. */
 export class LocationScene extends ExplorationScene {
@@ -33,7 +29,7 @@ export class LocationScene extends ExplorationScene {
 
   create(): void {
     super.create();
-    const name = PLACEHOLDER_NAMES[this.locationId] ?? this.locationId;
+    const name = locationInfo(this.locationId)?.name ?? this.locationId;
     fadeAreaTitle(this, addText(this, GAME_WIDTH / 2, 14, name, { size: 16, hud: true }));
     // Под названием: внизу слева — быстрые слоты.
     const hint = addText(this, GAME_WIDTH / 2, 36, '', {

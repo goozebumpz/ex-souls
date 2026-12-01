@@ -1,0 +1,35 @@
+import type { EnergySave } from '../energy/Energy.ts';
+
+/**
+ * Временное локальное сохранение (localStorage) до серверных сейвов (T-603).
+ * Хранилище может быть недоступно или содержать мусор — тогда игра стартует с нуля.
+ */
+export interface LocalSave {
+  version: 1;
+  energy?: EnergySave;
+}
+
+const KEY = 'ex-souls.save.v1';
+
+export function loadLocalSave(): LocalSave | null {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<LocalSave>;
+    if (data.version !== 1) return null;
+    const energy = data.energy;
+    const validEnergy =
+      energy && typeof energy.value === 'number' && typeof energy.anchorMs === 'number';
+    return { version: 1, energy: validEnergy ? energy : undefined };
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalSave(save: LocalSave): void {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+    // Не сохранилось — прогресс энергии потеряется при перезагрузке, игра продолжает работать.
+  }
+}

@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { ENERGY } from '../energy/Energy.ts';
 import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
+import { clock } from '../time/clock.ts';
 import { TrailValue } from './TrailValue.ts';
 import { addText } from './text.ts';
 
@@ -44,6 +46,8 @@ export class Hud {
   private lastSelected = -1;
   private lastSelectedItem: string | null = null;
   private readonly energyText: Phaser.GameObjects.Text | null;
+  private readonly energyTimer: Phaser.GameObjects.Text | null;
+  private readonly toastText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, mode: HudMode) {
     this.mode = mode;
@@ -64,6 +68,22 @@ export class Hud {
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 9, '', { originX: 1, color: COLORS.accent }))
         : null;
+    this.energyTimer =
+      mode === 'home'
+        ? fixed(addText(scene, GAME_WIDTH - 8, 26, '', { originX: 1, color: COLORS.textDim }))
+        : null;
+    this.toastText = fixed(addText(scene, GAME_WIDTH / 2, 70, '', { hud: true }))
+      .setWordWrapWidth(360)
+      .setAlign('center')
+      .setAlpha(0);
+  }
+
+  /** Сообщение по центру сверху: например, «не хватает энергии». */
+  toast(text: string, ms = 3500): void {
+    const t = this.toastText;
+    t.scene.tweens.killTweensOf(t);
+    t.setText(text).setAlpha(1);
+    t.scene.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 500 });
   }
 
   update(vitals: HudVitals, dtMs: number): void {
@@ -101,11 +121,14 @@ export class Hud {
 
   private drawEnergy(): void {
     const { energy } = session;
-    this.energyText?.setText(`Энергия ${Math.floor(energy.current)}/${energy.max}`);
+    const now = clock.now();
+    this.energyText?.setText(`Энергия ${energy.current(now)}/${energy.max}`);
+    const toNext = energy.msToNext(now);
+    this.energyTimer?.setText(toNext === null ? '' : `+1 через ${formatMs(toNext)}`);
     const width = 70;
     const x = GAME_WIDTH - 8 - width;
     this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(x - 1, 16, width + 2, 4);
-    this.g.fillStyle(COLORS.energy, 1).fillRect(x, 17, width * energy.ratio, 2);
+    this.g.fillStyle(COLORS.energy, 1).fillRect(x, 17, width * energy.ratio(now), 2);
   }
 
   private drawQuickSlots(dtMs: number): void {
@@ -148,4 +171,22 @@ export class Hud {
     this.frame(y, width, height);
     this.g.fillStyle(color, 1).fillRect(X, y, Math.round(width * Math.max(0, ratio)), height);
   }
+}
+
+/** 4:05 */
+function formatMs(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+/** Подсказка при нехватке энергии (PRD §3: что делать, а не просто «нельзя»). */
+export function notEnoughEnergyText(cost: number, have: number): string {
+  const missing = cost - have;
+  const minutes = Math.ceil((missing * ENERGY.regenIntervalMs) / 60_000);
+  return (
+    `Не хватает энергии: нужно ${cost}, есть ${have}.\n` +
+    `Приготовьте еду, соберите урожай или подождите ~${minutes} мин.`
+  );
 }
