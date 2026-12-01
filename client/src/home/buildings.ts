@@ -1,0 +1,149 @@
+import { countIn } from '../crafting/craft.ts';
+import type { Ingredient } from '../crafting/recipes.ts';
+import type { Inventory } from '../items/Inventory.ts';
+
+export interface BuildingLevel {
+  /** Цена перехода на этот уровень (для уровня 1 — цена постройки). */
+  cost: Ingredient[];
+  /** Что даёт уровень — для подсказки. */
+  effect: string;
+}
+
+export interface BuildingConfig {
+  name: string;
+  /** Уровни 1…N; уровень 0 — не построено. */
+  levels: BuildingLevel[];
+  /** Построено с самого начала (уровень 1 бесплатно). */
+  startBuilt: boolean;
+}
+
+/**
+ * Постройки дома (PRD §7.1–7.2) и их уровни. Грядки (T-305), кухня (T-306) и алтарь (T-308)
+ * добавятся сюда же. Цены — стартовые, позже из админки (T-704).
+ */
+export const BUILDINGS = {
+  safe: {
+    name: 'Сейф',
+    startBuilt: true,
+    levels: [
+      { cost: [], effect: '40 слотов' },
+      {
+        cost: [
+          { item: 'stone', count: 10 },
+          { item: 'iron_ingot', count: 2 },
+        ],
+        effect: '60 слотов',
+      },
+      {
+        cost: [
+          { item: 'stone', count: 20 },
+          { item: 'iron_ingot', count: 6 },
+        ],
+        effect: '80 слотов',
+      },
+    ],
+  },
+  workbench: {
+    name: 'Верстак',
+    startBuilt: true,
+    levels: [
+      { cost: [], effect: 'базовые рецепты' },
+      {
+        cost: [
+          { item: 'wood', count: 10 },
+          { item: 'iron_ingot', count: 3 },
+        ],
+        effect: 'рецепты ур. 2: Перекованный тесак, Кольчуга',
+      },
+      {
+        cost: [
+          { item: 'wood', count: 15 },
+          { item: 'stone', count: 10 },
+          { item: 'iron_ingot', count: 8 },
+        ],
+        effect: 'рецепты ур. 3',
+      },
+    ],
+  },
+  furnace: {
+    name: 'Печь',
+    startBuilt: false,
+    levels: [
+      {
+        // PRD §7.1: печь открывается камнем.
+        cost: [
+          { item: 'stone', count: 8 },
+          { item: 'wood', count: 2 },
+        ],
+        effect: 'переплавка руды в слитки',
+      },
+    ],
+  },
+} satisfies Record<string, BuildingConfig>;
+
+export type BuildingKind = keyof typeof BUILDINGS;
+
+export const SAFE_SLOTS_BY_LEVEL = [0, 40, 60, 80];
+
+export type UpgradeCheck =
+  | { ok: true }
+  | { ok: false; reason: 'maxLevel' }
+  | { ok: false; reason: 'missing'; missing: Ingredient[] };
+
+/** Уровни построек: 0 — не построено. */
+export class Buildings {
+  private readonly levels: Record<BuildingKind, number>;
+
+  constructor(saved?: Partial<Record<string, number>>) {
+    this.levels = {} as Record<BuildingKind, number>;
+    for (const kind of Object.keys(BUILDINGS) as BuildingKind[]) {
+      const cfg: BuildingConfig = BUILDINGS[kind];
+      const start = cfg.startBuilt ? 1 : 0;
+      const value = saved?.[kind];
+      const valid = typeof value === 'number' && Number.isInteger(value);
+      this.levels[kind] = valid ? Math.min(cfg.levels.length, Math.max(start, value)) : start;
+    }
+  }
+
+  level(kind: BuildingKind): number {
+    return this.levels[kind];
+  }
+
+  built(kind: BuildingKind): boolean {
+    return this.levels[kind] > 0;
+  }
+
+  /** Следующий уровень (для постройки — уровень 1) или null, если максимум. */
+  next(kind: BuildingKind): BuildingLevel | null {
+    const cfg: BuildingConfig = BUILDINGS[kind];
+    return cfg.levels[this.levels[kind]] ?? null;
+  }
+
+  check(kind: BuildingKind, sources: Inventory[]): UpgradeCheck {
+    const next = this.next(kind);
+    if (!next) return { ok: false, reason: 'maxLevel' };
+    const missing = next.cost
+      .map((c) => ({ item: c.item, count: c.count - countIn(sources, c.item) }))
+      .filter((m) => m.count > 0);
+    return missing.length > 0 ? { ok: false, reason: 'missing', missing } : { ok: true };
+  }
+
+  /** Постройка или улучшение: ресурсы списываются по порядку хранилищ (сейф, потом инвентарь). */
+  upgrade(kind: BuildingKind, sources: Inventory[]): boolean {
+    const next = this.next(kind);
+    if (!next || !this.check(kind, sources).ok) return false;
+    for (const c of next.cost) {
+      let left = c.count;
+      for (const store of sources) {
+        if (left === 0) break;
+        left -= store.remove(c.item, left);
+      }
+    }
+    this.levels[kind]++;
+    return true;
+  }
+
+  toSave(): Record<string, number> {
+    return { ...this.levels };
+  }
+}

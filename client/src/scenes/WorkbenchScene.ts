@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { checkCraft, countIn, craft } from '../crafting/craft.ts';
 import type { Recipe } from '../crafting/recipes.ts';
+import { formatCost } from '../crafting/recipes.ts';
+import { BUILDINGS, type BuildingKind } from '../home/buildings.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
@@ -18,8 +20,8 @@ const DETAIL_X = 200;
 export interface WorkbenchSceneData {
   title: string;
   recipes: Recipe[];
-  /** Уровень станка: рецепты выше — закрыты (улучшения — T-302). */
-  tier: number;
+  /** Постройка-станок: её уровень — уровень рецептов; улучшается здесь же (U). */
+  building: BuildingKind;
 }
 
 /**
@@ -35,9 +37,15 @@ export class WorkbenchScene extends Phaser.Scene {
   private detailStats!: Phaser.GameObjects.Text;
   private ingredients!: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
+  private levelText!: Phaser.GameObjects.Text;
 
   constructor() {
     super(SceneKey.Workbench);
+  }
+
+  /** Уровень станка = уровень постройки. */
+  private get tier(): number {
+    return session.buildings.level(this.data_.building);
   }
 
   init(data: WorkbenchSceneData): void {
@@ -52,6 +60,9 @@ export class WorkbenchScene extends Phaser.Scene {
     const left = { originX: 0 };
 
     addText(this, LIST_X, 14, this.data_.title, { ...left, size: 16 });
+    this.levelText = addText(this, GAME_WIDTH - 16, 14, '', { originX: 1, color: COLORS.textDim })
+      .setAlign('right')
+      .setWordWrapWidth(260);
     addText(this, LIST_X, LIST_Y - 12, 'Рецепты', { ...left, color: COLORS.textDim });
     this.rows = this.data_.recipes.map((_, i) =>
       addText(this, LIST_X + 4, LIST_Y + i * ROW, '', left)
@@ -79,8 +90,8 @@ export class WorkbenchScene extends Phaser.Scene {
       this,
       hint,
       () =>
-        `${input.label('confirm')}/клик — создать   ${input.label('back')} — закрыть   ` +
-        'ингредиенты — из сейфа и инвентаря',
+        `${input.label('confirm')}/клик — создать   ${input.label('upgrade')} — улучшить   ` +
+        `${input.label('back')} — закрыть   ресурсы — из сейфа и инвентаря`,
     );
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -100,7 +111,23 @@ export class WorkbenchScene extends Phaser.Scene {
     if (input.justPressed('moveUp')) this.cursor = (this.cursor - 1 + n) % n;
     if (input.justPressed('moveDown')) this.cursor = (this.cursor + 1) % n;
     if (input.justPressed('confirm')) this.craftSelected();
+    if (input.justPressed('upgrade')) this.upgrade();
     this.render();
+  }
+
+  private upgrade(): void {
+    const kind = this.data_.building;
+    const check = session.buildings.check(kind, [session.safe, session.inventory]);
+    if (!check.ok) {
+      this.status.setText(
+        check.reason === 'maxLevel'
+          ? 'Максимальный уровень'
+          : `Для улучшения не хватает: ${formatCost(check.missing, (id) => item(id).name)}`,
+      );
+      return;
+    }
+    session.upgradeBuilding(kind);
+    this.status.setText(`${BUILDINGS[kind].name}: уровень ${this.tier}`);
   }
 
   private stores() {
@@ -114,7 +141,7 @@ export class WorkbenchScene extends Phaser.Scene {
     const recipe = this.data_.recipes[this.cursor];
     if (!recipe) return;
     const { sources, outputs } = this.stores();
-    const check = checkCraft(recipe, sources, outputs, this.data_.tier);
+    const check = checkCraft(recipe, sources, outputs, this.tier);
     if (!check.ok) {
       this.status.setText(
         check.reason === 'tier'
@@ -125,7 +152,7 @@ export class WorkbenchScene extends Phaser.Scene {
       );
       return;
     }
-    craft(recipe, sources, outputs, this.data_.tier);
+    craft(recipe, sources, outputs, this.tier);
     const inInventory = session.inventory.count(recipe.output) > 0;
     this.status.setText(
       `Создано: ${item(recipe.output).name}${recipe.count > 1 ? ` ×${recipe.count}` : ''}` +
@@ -135,8 +162,14 @@ export class WorkbenchScene extends Phaser.Scene {
 
   private render(): void {
     const { sources, outputs } = this.stores();
-    const tier = this.data_.tier;
+    const tier = this.tier;
     this.g.clear();
+    const next = session.buildings.next(this.data_.building);
+    this.levelText.setText(
+      next
+        ? `Уровень ${tier} → ${tier + 1}: ${next.effect}\nЦена: ${formatCost(next.cost, (id) => item(id).name)}`
+        : `Уровень ${tier} (максимум)`,
+    );
     this.data_.recipes.forEach((recipe, i) => {
       const row = this.rows[i];
       if (!row) return;

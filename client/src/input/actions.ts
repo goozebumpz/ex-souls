@@ -20,6 +20,7 @@ export const ACTIONS = [
   'takeAll',
   'itemMove',
   'itemDrop',
+  'upgrade',
   'confirm',
   'back',
 ] as const;
@@ -73,6 +74,7 @@ export const ACTION_NAMES: Record<Action, string> = {
   takeAll: 'Лут: взять всё',
   itemMove: 'Инвентарь: переложить',
   itemDrop: 'Инвентарь: выбросить',
+  upgrade: 'Постройка: улучшить',
   confirm: 'Подтвердить',
   back: 'Назад',
 };

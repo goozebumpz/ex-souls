@@ -26,6 +26,8 @@ export interface LocalSave {
   safe?: (Stack | null)[];
   /** Нет — новая игра: выдаётся стартовый набор. */
   player?: PlayerSave;
+  /** Уровни построек дома (0 — не построено). */
+  buildings?: Record<string, number>;
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -52,6 +54,8 @@ export function loadLocalSave(): LocalSave | null {
       home: validHome ? home : undefined,
       safe: Array.isArray(data.safe) ? data.safe.map(validSlot) : undefined,
       player: validPlayer(data.player),
+      buildings:
+        typeof data.buildings === 'object' && data.buildings !== null ? data.buildings : undefined,
     };
   } catch {
     return null;

@@ -101,9 +101,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
       if (!isStationKind(kind))
         throw new Error(`Unknown station "${kind}" on map "${this.mapKey()}"`);
       const cfg = STATIONS[kind];
-      return new StationView(this, pos.x, pos.y, cfg.label, cfg.color, cfg.accent, () =>
-        this.openStation(kind),
-      );
+      return new StationView(this, pos.x, pos.y, kind, cfg.label, cfg, {
+        onOpen: () => this.openStation(kind),
+        onBuilt: (name) => this.hud.toast(`Построено: ${name}`, 2000),
+      });
     });
     this.actionables = [...this.nodes, ...safes, ...benches];
     this.spawnCorpse();
@@ -360,11 +361,15 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return best;
   }
 
-  /** Окно станка. Уровень станка — 1, пока нет улучшений дома (T-302). */
+  /** Окно станка; уровень станка — уровень постройки (улучшение — U в окне). */
   private openStation(kind: StationKind): void {
     const cfg = STATIONS[kind];
     session.modalOpen = true;
-    this.scene.launch(SceneKey.Workbench, { title: cfg.title, recipes: cfg.recipes, tier: 1 });
+    this.scene.launch(SceneKey.Workbench, {
+      title: cfg.title,
+      recipes: cfg.recipes,
+      building: kind,
+    });
   }
 
   private openStorage(): void {

@@ -1,6 +1,6 @@
 import type { CorpseState } from '../death/corpse.ts';
 import { Energy } from '../energy/Energy.ts';
-import { SAFE_SLOTS } from '../home/config.ts';
+import { type BuildingKind, Buildings, SAFE_SLOTS_BY_LEVEL } from '../home/buildings.ts';
 import { HomeState } from '../home/HomeState.ts';
 import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
@@ -26,8 +26,13 @@ export class GameSession {
   readonly infection = new Infection();
   /** Энергия на вход в локации (PRD §3). Регенерация по реальному времени, в том числе офлайн. */
   readonly energy = new Energy(this.loaded?.energy ?? null, clock.now());
-  /** Сейф дома: не теряется при смерти (PRD §7.1). */
-  readonly safe = fillSlots(new Inventory(SAFE_SLOTS), this.loaded?.safe);
+  /** Постройки дома и их уровни (PRD §7.1–7.2). */
+  readonly buildings = new Buildings(this.loaded?.buildings);
+  /** Сейф дома: не теряется при смерти (PRD §7.1); размер — по уровню. */
+  readonly safe = fillSlots(
+    new Inventory(SAFE_SLOTS_BY_LEVEL[this.buildings.level('safe')] ?? 40),
+    this.loaded?.safe,
+  );
   /** Участок дома: таймеры узлов ресурсов и суточный лимит добычи (PRD §7.2). */
   readonly home = new HomeState(this.loaded?.home ?? null, clock.now());
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */
@@ -40,6 +45,17 @@ export class GameSession {
     // Стартовый набор — только в новой игре: иначе его можно получать заново перезагрузкой.
     if (player) this.restorePlayer(player);
     else this.giveStartingKit();
+  }
+
+  /**
+   * Построить или улучшить постройку за ресурсы из сейфа и инвентаря.
+   * Эффекты применяются сразу (сейф растёт); прогресс сохраняется.
+   */
+  upgradeBuilding(kind: BuildingKind): boolean {
+    if (!this.buildings.upgrade(kind, [this.safe, this.inventory])) return false;
+    if (kind === 'safe') this.safe.grow(SAFE_SLOTS_BY_LEVEL[this.buildings.level('safe')] ?? 40);
+    this.persist();
+    return true;
   }
 
   /** Списать энергию на вход в локацию. false — не хватает. */
@@ -57,6 +73,7 @@ export class GameSession {
       energy: this.energy.toSave(now),
       home: this.home.toSave(now),
       safe: copySlots(this.safe),
+      buildings: this.buildings.toSave(),
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,

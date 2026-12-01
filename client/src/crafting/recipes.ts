@@ -5,6 +5,11 @@ export interface Ingredient {
   count: number;
 }
 
+/** «камень 8, дерево 2» — цена для подсказок. */
+export function formatCost(cost: Ingredient[], nameOf: (id: ItemId) => string): string {
+  return cost.map((c) => `${nameOf(c.item).toLowerCase()} ${c.count}`).join(', ');
+}
+
 export interface Recipe {
   /** Что получается. */
   output: ItemId;

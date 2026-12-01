@@ -95,4 +95,9 @@ export class Inventory {
   clear(): void {
     this.slots.fill(null);
   }
+
+  /** Добавить пустые слоты (улучшение сейфа). Уменьшать нельзя — вещи не должны пропадать. */
+  grow(size: number): void {
+    while (this.slots.length < size) this.slots.push(null);
+  }
 }

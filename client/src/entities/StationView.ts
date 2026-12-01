@@ -1,35 +1,81 @@
 import Phaser from 'phaser';
+import { formatCost } from '../crafting/recipes.ts';
+import { BUILDINGS, type BuildingKind } from '../home/buildings.ts';
+import { item } from '../items/catalog.ts';
+import { session } from '../state/session.ts';
 import type { Actionable, ActionPrompt } from './Actionable.ts';
 
-/** Станок на участке (верстак; позже кухня, печь, алтарь): по «Взаимодействию» открывает окно крафта. */
+const WIDTH = 18;
+const HEIGHT = 11;
+
+/**
+ * Станок на участке (верстак, печь…). Не построен — фундамент с ценой постройки;
+ * построен — по «Взаимодействию» открывает окно крафта.
+ */
 export class StationView extends Phaser.GameObjects.Sprite implements Actionable {
+  private readonly building: BuildingKind;
   private readonly label: string;
   private readonly onOpen: () => void;
+  private readonly onBuilt: (name: string) => void;
+  private readonly top: Phaser.GameObjects.Rectangle;
+  private readonly foundation: Phaser.GameObjects.Rectangle;
 
   constructor(
     scene: Phaser.Scene,
     x: number,
     y: number,
+    building: BuildingKind,
     label: string,
-    color: number,
-    accent: number,
-    onOpen: () => void,
+    colors: { color: number; accent: number },
+    handlers: { onOpen: () => void; onBuilt: (name: string) => void },
   ) {
     super(scene, x, y, 'block');
+    this.building = building;
     this.label = label;
-    this.onOpen = onOpen;
-    this.setTint(color).setDisplaySize(18, 11).setDepth(5);
+    this.onOpen = handlers.onOpen;
+    this.onBuilt = handlers.onBuilt;
+    this.setTint(colors.color).setDisplaySize(WIDTH, HEIGHT).setDepth(5);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
     // Столешница с инструментом — чтобы отличать от сундука и сейфа.
-    scene.add.rectangle(x, y - 4, 18, 3, accent).setDepth(6);
+    this.top = scene.add.rectangle(x, y - 4, WIDTH, 3, colors.accent).setDepth(6);
+    // Фундамент под непостроенное.
+    this.foundation = scene.add
+      .rectangle(x, y, WIDTH + 4, HEIGHT + 4)
+      .setStrokeStyle(1, colors.accent, 0.8)
+      .setDepth(4);
+    this.refresh();
   }
 
   actionPrompt(): ActionPrompt {
-    return { text: this.label, actionable: true };
+    if (session.buildings.built(this.building)) return { text: this.label, actionable: true };
+    const name = BUILDINGS[this.building].name.toLowerCase();
+    const cost = session.buildings.next(this.building)?.cost ?? [];
+    const check = session.buildings.check(this.building, [session.safe, session.inventory]);
+    return {
+      text: `построить ${name}: ${formatCost(cost, (id) => item(id).name)}`,
+      actionable: check.ok,
+    };
   }
 
   act(): void {
-    this.onOpen();
+    if (session.buildings.built(this.building)) {
+      this.onOpen();
+      return;
+    }
+    if (session.upgradeBuilding(this.building)) {
+      this.refresh();
+      this.onBuilt(BUILDINGS[this.building].name);
+    }
+  }
+
+  /** Непостроенное — полупрозрачный силуэт на фундаменте; тело не мешает ходить. */
+  refresh(): void {
+    const built = session.buildings.built(this.building);
+    this.setAlpha(built ? 1 : 0.25);
+    this.top.setAlpha(built ? 1 : 0.25);
+    this.foundation.setVisible(!built);
+    const body = this.body as Phaser.Physics.Arcade.StaticBody | null;
+    if (body) body.enable = built;
   }
 }
