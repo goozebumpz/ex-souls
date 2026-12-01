@@ -1,4 +1,6 @@
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { input } from '../input/index.ts';
+import { bindDeviceText } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { ExplorationScene } from './ExplorationScene.ts';
 import { type LocationSceneData, SceneKey } from './keys.ts';
@@ -28,9 +30,16 @@ export class LocationScene extends ExplorationScene {
     super.create();
     const name = PLACEHOLDER_NAMES[this.locationId] ?? this.locationId;
     addText(this, GAME_WIDTH / 2, 12, name, { size: 16, hud: true });
-    addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, 'Выходы (жёлтые) ведут домой', {
+    const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', {
       color: COLORS.textDim,
       hud: true,
     });
+    bindDeviceText(
+      this,
+      hint,
+      () =>
+        `${input.label('attack')} — удар (удерж. — тяжёлый)  ${input.label('roll')} — перекат  ` +
+        'жёлтые выходы — домой',
+    );
   }
 }

@@ -19,13 +19,16 @@ export interface World {
   walls: Phaser.Tilemaps.TilemapLayer;
   spawn: Phaser.Math.Vector2;
   exits: Exit[];
+  /** Точки тренировочных манекенов. */
+  dummies: Phaser.Math.Vector2[];
 }
 
 /**
  * Строит мир из Tiled-карты. Ожидаемая структура карты:
  * - слой `ground` — пол;
  * - слой `walls` — препятствия, тайлы со свойством `collides`;
- * - объектный слой `objects`: точка `spawn` и прямоугольники `exit` со строковым свойством `target`.
+ * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
+ *   точки `dummy` (тренировочный манекен).
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -56,7 +59,17 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
   scene.physics.world.setBounds(0, 0, w, h);
   scene.cameras.main.setBounds(0, 0, w, h);
 
-  return { map, walls, spawn: new Phaser.Math.Vector2(spawnObj.x, spawnObj.y), exits };
+  const dummies = objects
+    .filter((o) => o.name === 'dummy')
+    .map((o) => new Phaser.Math.Vector2(o.x, o.y));
+
+  return {
+    map,
+    walls,
+    spawn: new Phaser.Math.Vector2(spawnObj.x, spawnObj.y),
+    exits,
+    dummies,
+  };
 }
 
 function readProperty(obj: Phaser.Types.Tilemaps.TiledObject, name: string): unknown {

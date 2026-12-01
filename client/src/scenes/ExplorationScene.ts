@@ -1,13 +1,17 @@
 import Phaser from 'phaser';
+import type { Hittable } from '../combat/Hittable.ts';
+import { DEBUG } from '../config.ts';
 import { Player } from '../entities/Player.ts';
+import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { createWorld, type Exit, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
 
-/** Сцена, по которой игрок ходит: карта из Tiled, коллизии, камера, выходы. Общая база для Дома и Локаций. */
+/** Сцена, по которой игрок ходит: карта из Tiled, коллизии, камера, выходы, бой. Общая база для Дома и Локаций. */
 export abstract class ExplorationScene extends Phaser.Scene {
   protected world!: World;
   protected player!: Player;
+  protected hittables: Hittable[] = [];
 
   /** Ключ Tiled-карты для этой сцены. */
   protected abstract mapKey(): string;
@@ -17,13 +21,34 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.world = createWorld(this, this.mapKey());
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
     this.physics.add.collider(this.player, this.world.walls);
+
+    const dummies = this.world.dummies.map((p) => new TrainingDummy(this, p.x, p.y));
+    this.physics.add.collider(this.player, dummies);
+    this.hittables = dummies;
+
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
   }
 
-  update(): void {
-    this.player.updateMovement();
+  update(_time: number, delta: number): void {
+    this.player.tick(delta);
+    this.resolvePlayerHits();
     const exit = this.world.exits.find((e) => e.area.contains(this.player.x, this.player.y));
     if (exit) this.leaveThrough(exit);
+  }
+
+  /** Активный удар игрока бьёт каждую цель в хитбоксе один раз за взмах. */
+  private resolvePlayerHits(): void {
+    const swing = this.player.combat.activeSwing;
+    if (!swing) return;
+    const circle = this.player.hitCircle(swing);
+    for (const target of this.hittables) {
+      if (swing.hitTargets.has(target)) continue;
+      if (!Phaser.Geom.Intersects.CircleToRectangle(circle, target.hitArea())) continue;
+      swing.hitTargets.add(target);
+      target.takeHit({ damage: swing.damage, dir: swing.dir, kind: swing.kind });
+      if (DEBUG)
+        console.debug(`[combat] ${swing.kind} step=${swing.comboStep} dmg=${swing.damage}`);
+    }
   }
 
   private leaveThrough(exit: Exit): void {

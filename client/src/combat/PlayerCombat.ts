@@ -1,0 +1,267 @@
+import type { Vector } from '../entities/movement.ts';
+import { COMBAT } from './config.ts';
+
+export type SwingKind = 'light' | 'heavy';
+
+/** Один удар. Пока фаза active, его хитбокс бьёт каждую цель не больше одного раза. */
+export interface Swing {
+  id: number;
+  kind: SwingKind;
+  /** 1…3 для лёгких атак, 0 для тяжёлой. */
+  comboStep: number;
+  damage: number;
+  /** Единичный вектор направления удара, фиксируется в начале удара. */
+  dir: Vector;
+  reach: number;
+  radius: number;
+  hitTargets: Set<unknown>;
+}
+
+export type AttackPhase = 'windup' | 'active' | 'recovery';
+
+export type CombatState =
+  | { kind: 'idle' }
+  | { kind: 'pressing'; heldMs: number }
+  | { kind: 'charging'; heldMs: number }
+  | { kind: 'attack'; swing: Swing; phase: AttackPhase; phaseMs: number }
+  | { kind: 'roll'; dir: Vector; elapsedMs: number }
+  | { kind: 'rollRecovery'; elapsedMs: number };
+
+export interface CombatInput {
+  /** Кнопка атаки зажата сейчас. */
+  attackDown: boolean;
+  /** Перекат нажат в этом кадре. */
+  rollPressed: boolean;
+  /** Куда бить (курсор / правый стик / движение). */
+  aim: Vector;
+  /** Куда катиться (движение, иначе взгляд). */
+  rollDir: Vector;
+}
+
+/**
+ * Боевая машина состояний игрока: лёгкая атака с комбо, заряженная тяжёлая, перекат с i-frames.
+ * Без Phaser: сцена передаёт время и ввод, читает состояние.
+ */
+export class PlayerCombat {
+  state: CombatState = { kind: 'idle' };
+  private prevAttackDown = false;
+  /** Возраст отложенного нажатия, мс; null — нажатия нет. */
+  private bufferedAttack: number | null = null;
+  private bufferedRoll: number | null = null;
+  private nextSwingId = 1;
+
+  update(dtMs: number, input: CombatInput): void {
+    const attackPressed = input.attackDown && !this.prevAttackDown;
+    this.prevAttackDown = input.attackDown;
+    this.bufferedAttack = ageBuffer(this.bufferedAttack, dtMs, attackPressed);
+    this.bufferedRoll = ageBuffer(this.bufferedRoll, dtMs, input.rollPressed);
+
+    const s = this.state;
+    switch (s.kind) {
+      case 'idle':
+        if (this.takeRoll()) {
+          this.startRoll(input.rollDir);
+          return;
+        }
+        if (this.takeAttack()) {
+          // Кнопка уже отпущена (короткий тап, отложенный во время переката) — сразу лёгкая атака.
+          if (input.attackDown) this.state = { kind: 'pressing', heldMs: 0 };
+          else this.startLight(1, input.aim);
+        }
+        return;
+
+      case 'pressing': {
+        if (this.takeRoll()) {
+          this.startRoll(input.rollDir);
+          return;
+        }
+        const held = s.heldMs + dtMs;
+        if (!input.attackDown) this.startLight(1, input.aim);
+        else if (held >= COMBAT.holdThresholdMs) this.state = { kind: 'charging', heldMs: held };
+        else s.heldMs = held;
+        return;
+      }
+
+      case 'charging': {
+        if (this.takeRoll()) {
+          this.startRoll(input.rollDir);
+          return;
+        }
+        // Отпустил до конца заряда — удар отменяется.
+        if (!input.attackDown) {
+          this.state = { kind: 'idle' };
+          return;
+        }
+        const held = s.heldMs + dtMs;
+        if (held >= COMBAT.heavy.chargeMs) this.startHeavy(input.aim);
+        else s.heldMs = held;
+        return;
+      }
+
+      case 'attack':
+        this.updateAttack(s, dtMs, input);
+        return;
+
+      case 'roll': {
+        const elapsed = s.elapsedMs + dtMs;
+        if (elapsed >= COMBAT.roll.durationMs) {
+          this.state = { kind: 'rollRecovery', elapsedMs: elapsed - COMBAT.roll.durationMs };
+        } else {
+          s.elapsedMs = elapsed;
+        }
+        return;
+      }
+
+      case 'rollRecovery': {
+        const elapsed = s.elapsedMs + dtMs;
+        if (elapsed >= COMBAT.roll.recoveryMs) this.state = { kind: 'idle' };
+        else s.elapsedMs = elapsed;
+        return;
+      }
+    }
+  }
+
+  /** Удар, хитбокс которого сейчас активен. */
+  get activeSwing(): Swing | null {
+    const s = this.state;
+    return s.kind === 'attack' && s.phase === 'active' ? s.swing : null;
+  }
+
+  get invulnerable(): boolean {
+    const s = this.state;
+    return s.kind === 'roll' && s.elapsedMs < COMBAT.roll.iframesMs;
+  }
+
+  /** Скорость переката, если игрок катится (движение тогда задаётся им, а не вводом). */
+  get rollVelocity(): Vector | null {
+    const s = this.state;
+    if (s.kind !== 'roll') return null;
+    return { x: s.dir.x * COMBAT.roll.speed, y: s.dir.y * COMBAT.roll.speed };
+  }
+
+  /** Множитель скорости ходьбы в текущем состоянии. */
+  get moveMultiplier(): number {
+    const m = COMBAT.moveMultiplier;
+    const s = this.state;
+    switch (s.kind) {
+      case 'charging':
+        return m.charging;
+      case 'attack':
+        return s.phase === 'recovery' ? m.attackRecovery : m.attackCommitted;
+      case 'rollRecovery':
+        return m.rollRecovery;
+      case 'roll':
+        return 0;
+      default:
+        return 1;
+    }
+  }
+
+  /** Прогресс заряда тяжёлой атаки 0…1 (null — не заряжаем). */
+  get chargeProgress(): number | null {
+    const s = this.state;
+    return s.kind === 'charging' ? Math.min(1, s.heldMs / COMBAT.heavy.chargeMs) : null;
+  }
+
+  private updateAttack(
+    s: Extract<CombatState, { kind: 'attack' }>,
+    dtMs: number,
+    input: CombatInput,
+  ): void {
+    s.phaseMs += dtMs;
+    // Переходим по фазам, перенося остаток времени (большой dt может перескочить фазу).
+    for (;;) {
+      const duration = phaseDuration(s.swing, s.phase);
+      if (s.phaseMs < duration) break;
+      s.phaseMs -= duration;
+      if (s.phase === 'windup') s.phase = 'active';
+      else if (s.phase === 'active') s.phase = 'recovery';
+      else {
+        this.state = { kind: 'idle' };
+        // Комбо не продолжили — следующее нажатие начнёт его заново.
+        this.update(0, { ...input, rollPressed: false });
+        return;
+      }
+    }
+
+    if (s.phase !== 'recovery') return;
+    if (this.takeRoll()) {
+      this.startRoll(input.rollDir);
+      return;
+    }
+    const { kind, comboStep } = s.swing;
+    if (kind === 'light' && comboStep < COMBAT.light.comboMultipliers.length && this.takeAttack()) {
+      this.startLight(comboStep + 1, input.aim);
+    }
+  }
+
+  private startLight(step: number, aim: Vector): void {
+    const l = COMBAT.light;
+    const multiplier = l.comboMultipliers[step - 1] ?? 1;
+    this.startSwing('light', step, l.damage * multiplier, aim, l.reach, l.radius, 'windup');
+  }
+
+  private startHeavy(aim: Vector): void {
+    const h = COMBAT.heavy;
+    const damage = COMBAT.light.damage * h.damageMultiplier;
+    // Заряд и был замахом — удар сразу активен.
+    this.startSwing('heavy', 0, damage, aim, h.reach, h.radius, 'active');
+  }
+
+  private startSwing(
+    kind: SwingKind,
+    comboStep: number,
+    damage: number,
+    dir: Vector,
+    reach: number,
+    radius: number,
+    phase: AttackPhase,
+  ): void {
+    const swing: Swing = {
+      id: this.nextSwingId++,
+      kind,
+      comboStep,
+      damage,
+      dir,
+      reach,
+      radius,
+      hitTargets: new Set(),
+    };
+    this.state = { kind: 'attack', swing, phase, phaseMs: 0 };
+  }
+
+  private startRoll(dir: Vector): void {
+    this.bufferedAttack = null;
+    this.state = { kind: 'roll', dir, elapsedMs: 0 };
+  }
+
+  private takeRoll(): boolean {
+    if (this.bufferedRoll === null) return false;
+    this.bufferedRoll = null;
+    return true;
+  }
+
+  private takeAttack(): boolean {
+    if (this.bufferedAttack === null) return false;
+    this.bufferedAttack = null;
+    return true;
+  }
+}
+
+function ageBuffer(age: number | null, dtMs: number, pressedNow: boolean): number | null {
+  if (pressedNow) return 0;
+  if (age === null) return null;
+  const next = age + dtMs;
+  return next > COMBAT.inputBufferMs ? null : next;
+}
+
+function phaseDuration(swing: Swing, phase: AttackPhase): number {
+  if (swing.kind === 'heavy') {
+    const h = COMBAT.heavy;
+    return phase === 'windup' ? 0 : phase === 'active' ? h.activeMs : h.recoveryMs;
+  }
+  const l = COMBAT.light;
+  if (phase === 'windup') return l.windupMs;
+  if (phase === 'active') return l.activeMs;
+  return l.recoveryMs[swing.comboStep - 1] ?? l.recoveryMs[0];
+}

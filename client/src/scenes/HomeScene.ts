@@ -27,12 +27,14 @@ export class HomeScene extends ExplorationScene {
     bindDeviceText(
       this,
       hint,
-      () => `${moveLabel()} — ходить   дорога справа — вылазка   ${input.label('pause')} — меню`,
+      () =>
+        `${moveLabel()} — ходить  ${input.label('attack')} — удар (удерж. — тяжёлый)  ` +
+        `${input.label('roll')} — перекат  ${input.label('pause')} — меню`,
     );
   }
 
-  update(): void {
-    super.update();
+  update(time: number, delta: number): void {
+    super.update(time, delta);
     if (input.justPressed('pause')) fadeToScene(this, SceneKey.MainMenu);
   }
 }

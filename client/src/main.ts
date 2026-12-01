@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config.ts';
+import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from './config.ts';
 import { input } from './input/index.ts';
 import { BootScene } from './scenes/BootScene.ts';
 import { ControlsScene } from './scenes/ControlsScene.ts';
@@ -23,7 +23,7 @@ const game = new Phaser.Game({
   },
   physics: {
     default: 'arcade',
-    arcade: { debug: false },
+    arcade: { debug: DEBUG },
   },
   // Клавиатуру обрабатывает наш InputController; Phaser оставляем только указатель (клики по меню).
   input: { keyboard: false },
@@ -34,3 +34,6 @@ const surface = document.getElementById('app');
 if (surface) input.attach(surface);
 // Ввод опрашивается раз в кадр до update() сцен.
 game.events.on(Phaser.Core.Events.PRE_STEP, () => input.update());
+
+// Отладка из консоли браузера: window.game.
+if (DEBUG) Object.assign(window, { game });

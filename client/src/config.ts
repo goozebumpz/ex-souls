@@ -13,6 +13,10 @@ export const COLORS = {
   locationGround: 0x3a2f2a,
   loaderBar: 0xd9a441,
   player: 0xe8dcc0,
+  playerWindup: 0xf0b860,
+  dummy: 0x9c7a4a,
+  swingLight: 0xffffff,
+  swingHeavy: 0xd9a441,
   hudBackground: 'rgba(11, 9, 8, 0.75)',
 } as const;
 
@@ -21,3 +25,9 @@ export const FADE_MS = 250;
 
 /** Скорость ходьбы игрока, px/с (бег и стамина — T-105). */
 export const PLAYER_SPEED = 90;
+
+/** `?debug` в адресе: рамки физики и хитбоксы ударов. */
+export const DEBUG = new URLSearchParams(window.location.search).has('debug');
+
+/** Ограничение шага времени, мс: после сворачивания вкладки игрок не «телепортируется». */
+export const MAX_FRAME_MS = 50;
