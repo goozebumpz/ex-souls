@@ -18,7 +18,7 @@ export interface BuildingConfig {
 }
 
 /**
- * Постройки дома (PRD §7.1–7.2) и их уровни. Алтарь (T-308) добавится сюда же. Цены — стартовые, позже из админки (T-704).
+ * Постройки дома (PRD §7.1–7.2) и их уровни. Цены — стартовые, позже из админки (T-704).
  */
 export const BUILDINGS = {
   safe: {
@@ -118,6 +118,29 @@ export const BUILDINGS = {
           { item: 'iron_ingot', count: 2 },
         ],
         effect: '6 грядок',
+      },
+    ],
+  },
+  altar: {
+    name: 'Алтарь рун',
+    startBuilt: false,
+    levels: [
+      {
+        // PRD §7.1: алтарь открывается после босса 1 — условие добавится с боссом (T-504).
+        cost: [
+          { item: 'stone', count: 10 },
+          { item: 'iron_ingot', count: 3 },
+          { item: 'herb', count: 4 },
+        ],
+        effect: 'руны, улучшение до II, талисманы',
+      },
+      {
+        cost: [
+          { item: 'stone', count: 15 },
+          { item: 'iron_ingot', count: 6 },
+          { item: 'herb', count: 6 },
+        ],
+        effect: 'улучшение рун до III',
       },
     ],
   },

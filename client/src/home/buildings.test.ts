@@ -44,6 +44,19 @@ describe('Buildings', () => {
     expect(b.check('workbench', [safe, inv])).toEqual({ ok: false, reason: 'maxLevel' });
   });
 
+  it('алтарь: не построен, ур. 2 — после ур. 1; старые сейвы без алтаря грузятся', () => {
+    const b = new Buildings({ safe: 1, workbench: 1 });
+    expect(b.built('altar')).toBe(false);
+    const safe = new Inventory(10);
+    safe.add('stone', 25);
+    safe.add('iron_ingot', 9);
+    safe.add('herb', 10);
+    expect(b.upgrade('altar', [safe])).toBe(true);
+    expect(b.upgrade('altar', [safe])).toBe(true);
+    expect(b.level('altar')).toBe(2);
+    expect(safe.usedSlots).toBe(0);
+  });
+
   it('на максимуме улучшать нельзя', () => {
     const b = new Buildings({ furnace: 1 });
     expect(b.check('furnace', [])).toEqual({ ok: false, reason: 'maxLevel' });

@@ -12,7 +12,7 @@ export function formatCost(cost: Ingredient[], nameOf: (id: ItemId) => string): 
 
 /**
  * Улучшение руны (T-403, PRD §8): руна предыдущего ранга + ресурсы → руна следующего ранга.
- * Ранг 3 — на верстаке ур. 2. Позже — на алтаре (T-308) и с эссенциями боссов (T-504).
+ * Ранг 3 — на алтаре ур. 2. Позже — с эссенциями боссов (T-504).
  */
 function runeUpgrade(from: ItemId, to: ItemId, rank: 2 | 3): Recipe {
   const cost = RUNE_UPGRADE_COST[rank];
@@ -112,12 +112,6 @@ export const WORKBENCH_RECIPES = {
     ],
     tier: 2,
   },
-  rune_purify_2: runeUpgrade('rune_purify', 'rune_purify_2', 2),
-  rune_purify_3: runeUpgrade('rune_purify_2', 'rune_purify_3', 3),
-  rune_mend_2: runeUpgrade('rune_mend', 'rune_mend_2', 2),
-  rune_mend_3: runeUpgrade('rune_mend_2', 'rune_mend_3', 3),
-  rune_ward_2: runeUpgrade('rune_ward', 'rune_ward_2', 2),
-  rune_ward_3: runeUpgrade('rune_ward_2', 'rune_ward_3', 3),
 } satisfies Record<string, Recipe>;
 
 export type WorkbenchRecipeId = keyof typeof WORKBENCH_RECIPES;
@@ -166,4 +160,59 @@ export const KITCHEN_RECIPES = {
     ],
     tier: 2,
   },
+} satisfies Record<string, Recipe>;
+
+/**
+ * Рецепты алтаря рун (PRD §7.1, §8): руны из ресурсов, улучшение рун (T-403), Талисман
+ * воскрешения (PRD §4). Позже — ингредиенты боссов (T-504), изучение магии.
+ */
+export const ALTAR_RECIPES = {
+  rune_purify: {
+    output: 'rune_purify',
+    count: 1,
+    // Лор: очищение — «чистая соль и зола»: трава, камень, немного железа.
+    ingredients: [
+      { item: 'herb', count: 4 },
+      { item: 'stone', count: 3 },
+      { item: 'iron_ingot', count: 1 },
+    ],
+    tier: 1,
+  },
+  rune_mend: {
+    output: 'rune_mend',
+    count: 1,
+    ingredients: [
+      { item: 'herb', count: 3 },
+      { item: 'turnip', count: 3 },
+      { item: 'stone', count: 3 },
+    ],
+    tier: 1,
+  },
+  rune_ward: {
+    output: 'rune_ward',
+    count: 1,
+    ingredients: [
+      { item: 'iron_ingot', count: 2 },
+      { item: 'stone', count: 3 },
+      { item: 'cloth', count: 2 },
+    ],
+    tier: 1,
+  },
+  revival_talisman: {
+    output: 'revival_talisman',
+    count: 1,
+    // PRD §4: если талисманы окажутся дешёвыми — цена поднимается в админке (T-704).
+    ingredients: [
+      { item: 'iron_ingot', count: 3 },
+      { item: 'herb', count: 4 },
+      { item: 'cloth', count: 2 },
+    ],
+    tier: 1,
+  },
+  rune_purify_2: runeUpgrade('rune_purify', 'rune_purify_2', 2),
+  rune_purify_3: runeUpgrade('rune_purify_2', 'rune_purify_3', 3),
+  rune_mend_2: runeUpgrade('rune_mend', 'rune_mend_2', 2),
+  rune_mend_3: runeUpgrade('rune_mend_2', 'rune_mend_3', 3),
+  rune_ward_2: runeUpgrade('rune_ward', 'rune_ward_2', 2),
+  rune_ward_3: runeUpgrade('rune_ward_2', 'rune_ward_3', 3),
 } satisfies Record<string, Recipe>;

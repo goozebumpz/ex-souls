@@ -30,6 +30,8 @@ export function itemStats(def: ItemDef): string {
       return 'Ресурс · для крафта дома';
     case 'rune':
       return `Руна · ранг ${def.rank} · ${describeSpell(def.spell, def.rank)}`;
+    case 'talisman':
+      return 'Талисман · воскрешение при смерти — пока не действует';
     case 'key':
       return 'Ключ · открывает локацию';
     case 'lore':

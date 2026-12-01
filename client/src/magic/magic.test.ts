@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkCraft, craft } from '../crafting/craft.ts';
-import { WORKBENCH_RECIPES } from '../crafting/recipes.ts';
+import { ALTAR_RECIPES } from '../crafting/recipes.ts';
 import { item } from '../items/catalog.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
@@ -81,14 +81,14 @@ describe('Ранги рун (T-403)', () => {
     expect(e.runeRank(1)).toBe(0);
   });
 
-  it('улучшение: руна + ресурсы → следующий ранг; ранг 3 — верстак ур. 2', () => {
+  it('улучшение: руна + ресурсы → следующий ранг; ранг 3 — алтарь ур. 2', () => {
     const safe = new Inventory(10);
     safe.add('rune_ward', 1);
     safe.add('iron_ingot', 6);
     safe.add('herb', 9);
     const inv = new Inventory(5);
-    const up2 = WORKBENCH_RECIPES.rune_ward_2;
-    const up3 = WORKBENCH_RECIPES.rune_ward_3;
+    const up2 = ALTAR_RECIPES.rune_ward_2;
+    const up3 = ALTAR_RECIPES.rune_ward_3;
     expect(craft(up2, [safe, inv], [inv, safe], 1)).toBe(true);
     expect(safe.count('rune_ward')).toBe(0);
     expect(inv.count('rune_ward_2')).toBe(1);

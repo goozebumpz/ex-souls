@@ -33,6 +33,8 @@ export type ItemDef =
   | (ItemBase & { kind: 'lore' })
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
   | (ItemBase & { kind: 'key' })
+  /** Талисман воскрешения (PRD §4): тратится при смерти в вылазке — T-207. */
+  | (ItemBase & { kind: 'talisman' })
   /** Руна: надевается в слот рун и даёт заклинание (PRD §8). */
   | (ItemBase & { kind: 'rune'; spell: SpellId /** 1…MAX_RUNE_RANK (T-403). */; rank: number });
 
@@ -251,6 +253,15 @@ export const ITEMS = {
     glyph: 'Н',
     effect: { kind: 'restoreMana', amount: 25 },
     useMs: 700,
+  },
+  revival_talisman: {
+    kind: 'talisman',
+    name: 'Талисман воскрешения',
+    description:
+      'Железное кольцо, обвитое сухой травой. Говорят, чума не забирает того, кто его носит.',
+    stack: 5,
+    color: 0xd0b060,
+    glyph: 'Тл',
   },
   crypt_seal: {
     kind: 'key',
