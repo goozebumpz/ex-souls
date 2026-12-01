@@ -33,6 +33,12 @@ export interface NodeSpawn {
   resource: string;
 }
 
+export interface StationSpawn {
+  pos: Phaser.Math.Vector2;
+  /** Вид станка из свойства `kind` (workbench, furnace). */
+  kind: string;
+}
+
 export interface World {
   map: Phaser.Tilemaps.Tilemap;
   walls: Phaser.Tilemaps.TilemapLayer;
@@ -48,8 +54,8 @@ export interface World {
   nodes: NodeSpawn[];
   /** Сейф (на участке дома). */
   safes: Phaser.Math.Vector2[];
-  /** Верстак (на участке дома). */
-  workbenches: Phaser.Math.Vector2[];
+  /** Станки дома: верстак, печь и т. д. */
+  stations: StationSpawn[];
   /** Сетка проходимости для поиска пути мобов. */
   nav: NavGrid;
 }
@@ -62,7 +68,7 @@ export interface World {
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
  *   точки `dummy` (тренировочный манекен), `sparring` (манекен, который бьёт в ответ),
  *   `mob` со строковым свойством `type`, `chest` со строковым свойством `table`,
- *   `node` со строковым свойством `resource`, точки `safe` и `workbench`.
+ *   `node` со строковым свойством `resource`, точка `safe`, `station` со свойством `kind`.
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -109,7 +115,12 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     dummies: points('dummy'),
     sparrings: points('sparring'),
     safes: points('safe'),
-    workbenches: points('workbench'),
+    stations: objects
+      .filter((o) => o.name === 'station')
+      .map((o) => ({
+        pos: new Phaser.Math.Vector2(o.x, o.y),
+        kind: String(readProperty(o, 'kind') ?? 'workbench'),
+      })),
     mobs: objects
       .filter((o) => o.name === 'mob')
       .map((o) => ({

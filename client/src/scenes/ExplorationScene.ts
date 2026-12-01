@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
-import { WORKBENCH_RECIPES } from '../crafting/recipes.ts';
+import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.ts';
 import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../death/corpse.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
@@ -97,12 +97,14 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const safes = this.world.safes.map(
       (p) => new SafeView(this, p.x, p.y, () => this.openStorage()),
     );
-    const benches = this.world.workbenches.map(
-      (p) =>
-        new StationView(this, p.x, p.y, 'верстак', COLORS.workbench, COLORS.workbenchTop, () =>
-          this.openWorkbench(),
-        ),
-    );
+    const benches = this.world.stations.map(({ pos, kind }) => {
+      if (!isStationKind(kind))
+        throw new Error(`Unknown station "${kind}" on map "${this.mapKey()}"`);
+      const cfg = STATIONS[kind];
+      return new StationView(this, pos.x, pos.y, cfg.label, cfg.color, cfg.accent, () =>
+        this.openStation(kind),
+      );
+    });
     this.actionables = [...this.nodes, ...safes, ...benches];
     this.spawnCorpse();
     this.dying = false;
@@ -358,14 +360,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return best;
   }
 
-  /** Верстак. Уровень станка — 1, пока нет улучшений дома (T-302). */
-  private openWorkbench(): void {
+  /** Окно станка. Уровень станка — 1, пока нет улучшений дома (T-302). */
+  private openStation(kind: StationKind): void {
+    const cfg = STATIONS[kind];
     session.modalOpen = true;
-    this.scene.launch(SceneKey.Workbench, {
-      title: 'Верстак',
-      recipes: Object.values(WORKBENCH_RECIPES),
-      tier: 1,
-    });
+    this.scene.launch(SceneKey.Workbench, { title: cfg.title, recipes: cfg.recipes, tier: 1 });
   }
 
   private openStorage(): void {

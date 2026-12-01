@@ -77,3 +77,16 @@ export const WORKBENCH_RECIPES = {
 } satisfies Record<string, Recipe>;
 
 export type WorkbenchRecipeId = keyof typeof WORKBENCH_RECIPES;
+
+/** Рецепты печи (PRD §7.1: переплавка руды в металл). Дерево — топливо. */
+export const FURNACE_RECIPES = {
+  iron_ingot: {
+    output: 'iron_ingot',
+    count: 1,
+    ingredients: [
+      { item: 'iron_ore', count: 2 },
+      { item: 'wood', count: 1 },
+    ],
+    tier: 1,
+  },
+} satisfies Record<string, Recipe>;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Inventory } from '../items/Inventory.ts';
 import { checkCraft, craft } from './craft.ts';
-import { WORKBENCH_RECIPES } from './recipes.ts';
+import { FURNACE_RECIPES, WORKBENCH_RECIPES } from './recipes.ts';
 
 const { antidote, forester_axe, iron_mail } = WORKBENCH_RECIPES;
 
@@ -74,5 +74,18 @@ describe('craft', () => {
     expect(checkCraft(tiny, [safe], [inv, safe], 1).ok).toBe(true);
     const blocked = { ...antidote, ingredients: [{ item: 'stone' as const, count: 1 }] };
     expect(checkCraft(blocked, [inv], [inv], 1)).toEqual({ ok: false, reason: 'noSpace' });
+  });
+});
+
+describe('печь', () => {
+  it('2 руды + дерево → слиток; слитки открывают рецепты ур. 2', () => {
+    const inv = new Inventory(10);
+    inv.add('iron_ore', 4);
+    inv.add('wood', 2);
+    expect(craft(FURNACE_RECIPES.iron_ingot, [inv], [inv], 1)).toBe(true);
+    expect(craft(FURNACE_RECIPES.iron_ingot, [inv], [inv], 1)).toBe(true);
+    expect(inv.count('iron_ingot')).toBe(2);
+    expect(inv.count('iron_ore')).toBe(0);
+    expect(craft(FURNACE_RECIPES.iron_ingot, [inv], [inv], 1)).toBe(false);
   });
 });

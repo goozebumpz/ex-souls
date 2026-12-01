@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 12,
+ "nextobjectid": 13,
  "layers": [
   {
    "id": 1,
@@ -1802,7 +1802,7 @@
     },
     {
      "id": 11,
-     "name": "workbench",
+     "name": "station",
      "type": "",
      "point": true,
      "x": 216,
@@ -1810,7 +1810,33 @@
      "width": 0,
      "height": 0,
      "rotation": 0,
-     "visible": true
+     "visible": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "workbench"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "station",
+     "type": "",
+     "point": true,
+     "x": 184,
+     "y": 200,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "furnace"
+      }
+     ]
     }
    ]
   }
