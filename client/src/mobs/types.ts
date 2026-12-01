@@ -1,3 +1,19 @@
+/** Как моб атакует. Дистанции в px, скорости в px/с. */
+export type MobAttack =
+  /** Удар по сектору перед собой. */
+  | { kind: 'melee'; range: number; reach: number; halfAngle: number }
+  /** Рывок по прямой: попадает, если коснётся цели на пути. */
+  | { kind: 'lunge'; range: number; distance: number; speed: number; hitRadius: number }
+  /** Снаряд; держится не ближе keepAway. */
+  | {
+      kind: 'ranged';
+      range: number;
+      keepAway: number;
+      projectileSpeed: number;
+      projectileRadius: number;
+      maxDistance: number;
+    };
+
 /** Параметры типа моба. Времена в мс, дистанции в px, скорости в px/с. */
 export interface MobConfig {
   name: string;
@@ -6,6 +22,8 @@ export interface MobConfig {
   /** Цвет плейсхолдера. */
   color: number;
   size: number;
+  /** Элита: обводка, полоска HP, лучший лут (T-110). */
+  elite?: boolean;
 
   patrolSpeed: number;
   chaseSpeed: number;
@@ -21,25 +39,35 @@ export interface MobConfig {
   loseTargetMs: number;
   /** Дальше этого от своей точки не преследует. */
   leashRadius: number;
+  /** Заметив цель, поднимает мобов в этом радиусе. */
+  alertAlliesRadius?: number;
 
-  /** С какой дистанции начинает замах. */
-  attackRange: number;
-  /** Досягаемость удара и его полуугол (рад): уйти вбок или за спину — увернуться. */
-  strikeReach: number;
-  strikeHalfAngle: number;
-  /** Анонс удара (PRD §6: 300–500 мс). */
+  attack: MobAttack;
+  /** Анонс атаки (PRD §6: 300–500 мс; у тяжёлых мобов дольше). */
   windupMs: number;
   recoverMs: number;
   cooldownMs: number;
   /** Оглушение после парирования. */
   stunMs: number;
-  /** Оглушение от тяжёлого удара игрока (лёгкие замах не сбивают). */
+  /** Оглушение от тяжёлого удара игрока; 0 — моб устойчив и замах не сбивается. */
   heavyStaggerMs: number;
 }
 
+const BASE = {
+  patrolPauseMs: 1200,
+  alertMs: 350,
+  loseTargetMs: 3000,
+  leashRadius: 220,
+  patrolRadius: 48,
+};
+
+/**
+ * Мобы MVP (локации сложности 1). Позже — конфиг с сервера (T-604) и редактор в админке (T-704).
+ */
 export const MOB_TYPES = {
-  /** Оболочка — заражённый, чья душа уже ушла. Базовый моб сложности 1 (PRD §6). */
+  /** Оболочка — заражённый, чья душа уже ушла. Эталон сложности 1 (PRD §6). */
   husk: {
+    ...BASE,
     name: 'Оболочка',
     hp: 40,
     damage: 12,
@@ -47,20 +75,102 @@ export const MOB_TYPES = {
     size: 12,
     patrolSpeed: 28,
     chaseSpeed: 70,
-    patrolRadius: 48,
-    patrolPauseMs: 1200,
     aggroRadius: 80,
-    alertMs: 350,
-    loseTargetMs: 3000,
-    leashRadius: 220,
-    attackRange: 20,
-    strikeReach: 26,
-    strikeHalfAngle: 1.2,
+    attack: { kind: 'melee', range: 20, reach: 26, halfAngle: 1.2 },
     windupMs: 400,
     recoverMs: 500,
     cooldownMs: 600,
     stunMs: 1500,
     heavyStaggerMs: 350,
+  },
+
+  /** Распухший — громила: медленный, живучий, бьёт широко и больно, тяжёлым ударом не сбить. */
+  brute: {
+    ...BASE,
+    name: 'Распухший',
+    hp: 110,
+    damage: 26,
+    color: 0x8a6a5a,
+    size: 16,
+    patrolSpeed: 18,
+    chaseSpeed: 48,
+    patrolRadius: 32,
+    aggroRadius: 70,
+    attack: { kind: 'melee', range: 24, reach: 34, halfAngle: 1.5 },
+    windupMs: 650,
+    recoverMs: 800,
+    cooldownMs: 900,
+    stunMs: 2000,
+    heavyStaggerMs: 0,
+  },
+
+  /** Гончая — заражённый пёс: хрупкий, быстрее шага игрока, атакует рывком. */
+  hound: {
+    ...BASE,
+    name: 'Гончая',
+    hp: 22,
+    damage: 8,
+    color: 0x9a8060,
+    size: 10,
+    patrolSpeed: 40,
+    chaseSpeed: 95,
+    patrolRadius: 64,
+    aggroRadius: 100,
+    attack: { kind: 'lunge', range: 48, distance: 56, speed: 260, hitRadius: 9 },
+    windupMs: 350,
+    recoverMs: 700,
+    cooldownMs: 500,
+    stunMs: 1200,
+    heavyStaggerMs: 400,
+  },
+
+  /** Плевальщик — держит дистанцию и плюётся заразой; снаряд можно заблокировать или пройти перекатом. */
+  spitter: {
+    ...BASE,
+    name: 'Плевальщик',
+    hp: 30,
+    damage: 10,
+    color: 0x6a8a7a,
+    size: 12,
+    patrolSpeed: 24,
+    chaseSpeed: 55,
+    aggroRadius: 120,
+    attack: {
+      kind: 'ranged',
+      range: 120,
+      keepAway: 60,
+      projectileSpeed: 140,
+      projectileRadius: 3,
+      maxDistance: 180,
+    },
+    windupMs: 500,
+    recoverMs: 400,
+    cooldownMs: 1500,
+    stunMs: 1500,
+    heavyStaggerMs: 350,
+  },
+
+  /** Звонарь — элита деревни (лор: колокол, который звонит сам). Заметив игрока, созывает мобов вокруг. */
+  bellringer: {
+    ...BASE,
+    name: 'Звонарь',
+    elite: true,
+    hp: 160,
+    damage: 18,
+    color: 0xb08a3a,
+    size: 16,
+    patrolSpeed: 22,
+    chaseSpeed: 65,
+    patrolRadius: 32,
+    aggroRadius: 100,
+    leashRadius: 260,
+    alertAlliesRadius: 170,
+    attack: { kind: 'melee', range: 22, reach: 32, halfAngle: 1.3 },
+    windupMs: 450,
+    recoverMs: 450,
+    cooldownMs: 500,
+    stunMs: 1200,
+    heavyStaggerMs: 0,
   },
 } satisfies Record<string, MobConfig>;
 

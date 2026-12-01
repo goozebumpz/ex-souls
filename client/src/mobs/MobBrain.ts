@@ -13,6 +13,8 @@ export type MobState =
   /** lastSeen — где цель видели в последний раз: без видимости моб идёт туда, а не «чует» цель сквозь стены. */
   | { kind: 'chase'; unseenMs: number; lastSeen: Vector | null }
   | { kind: 'windup'; elapsedMs: number; dir: Vector }
+  /** Рывок (атака lunge): моб летит по прямой. */
+  | { kind: 'lunge'; elapsedMs: number; dir: Vector }
   | { kind: 'recover'; elapsedMs: number }
   | { kind: 'return'; stuckMs: number; lastPos: Vector | null }
   | { kind: 'stunned'; remainingMs: number };
@@ -62,8 +64,8 @@ function dirTo(from: Vector, to: Vector): Vector {
 }
 
 /**
- * ИИ моба: патруль → обнаружение («!») → погоня → анонс удара → удар → восстановление;
- * потеря цели → возврат на пост. Без Phaser: на входе восприятие, на выходе намерение.
+ * ИИ моба: патруль → обнаружение («!») → погоня → анонс атаки → атака (удар, рывок или выстрел)
+ * → восстановление; потеря цели → возврат на пост. Без Phaser: на входе восприятие, на выходе намерение.
  */
 export class MobBrain {
   state: MobState;
@@ -119,15 +121,18 @@ export class MobBrain {
         if (s.unseenMs >= cfg.loseTargetMs || dist(p.self, this.home) > cfg.leashRadius) {
           return this.startReturn();
         }
-        if (visible && targetDist <= cfg.attackRange && this.cooldownMs === 0) {
+        const attack = cfg.attack;
+        if (visible && targetDist <= attack.range && this.cooldownMs === 0) {
           const dir = dirTo(p.self, p.target);
           this.facing = dir;
           this.state = { kind: 'windup', elapsedMs: 0, dir };
           return { move: ZERO, speed: 0, strike: null };
         }
         if (visible) {
-          // Подходит вплотную, но не толкается в игрока.
-          if (targetDist <= cfg.attackRange * 0.8) return this.face(p.self, p.target);
+          if (attack.kind === 'ranged') return this.keepRange(p.self, p.target, targetDist);
+          // Подходит на дистанцию атаки, но не толкается в игрока.
+          const holdAt = attack.kind === 'melee' ? attack.range * 0.8 : attack.range;
+          if (targetDist <= holdAt) return this.face(p.self, p.target);
           return this.moveTo(p.self, p.target, cfg.chaseSpeed);
         }
         // Не видит — идёт туда, где видел последний раз, и ждёт там.
@@ -139,9 +144,26 @@ export class MobBrain {
       case 'windup':
         s.elapsedMs += dtMs;
         if (s.elapsedMs < cfg.windupMs) return { move: ZERO, speed: 0, strike: null };
-        this.state = { kind: 'recover', elapsedMs: 0 };
         this.cooldownMs = cfg.cooldownMs;
+        this.state =
+          cfg.attack.kind === 'lunge'
+            ? { kind: 'lunge', elapsedMs: 0, dir: s.dir }
+            : { kind: 'recover', elapsedMs: 0 };
         return { move: ZERO, speed: 0, strike: { dir: s.dir } };
+
+      case 'lunge': {
+        const attack = cfg.attack;
+        if (attack.kind !== 'lunge') {
+          this.state = { kind: 'recover', elapsedMs: 0 };
+          return { move: ZERO, speed: 0, strike: null };
+        }
+        s.elapsedMs += dtMs;
+        if (s.elapsedMs >= (attack.distance / attack.speed) * 1000) {
+          this.state = { kind: 'recover', elapsedMs: 0 };
+          return { move: ZERO, speed: 0, strike: null };
+        }
+        return { move: s.dir, speed: attack.speed, strike: null };
+      }
 
       case 'recover':
         s.elapsedMs += dtMs;
@@ -169,6 +191,14 @@ export class MobBrain {
     const k = this.state.kind;
     if (k === 'patrol' || k === 'return' || k === 'alert') {
       this.state = { kind: 'chase', unseenMs: 0, lastSeen: null };
+    }
+  }
+
+  /** Союзник поднял тревогу: моб идёт туда, где видели цель. */
+  notify(targetPos: Vector): void {
+    const k = this.state.kind;
+    if (k === 'patrol' || k === 'return') {
+      this.state = { kind: 'chase', unseenMs: 0, lastSeen: { ...targetPos } };
     }
   }
 
@@ -238,6 +268,21 @@ export class MobBrain {
     }
     s.lastPos = { ...self };
     return s.stuckMs;
+  }
+
+  /** Дальнобойный: отходит, если цель ближе keepAway, подходит, если дальше дистанции выстрела. */
+  private keepRange(self: Vector, target: Vector, targetDist: number): MobIntent {
+    const attack = this.cfg.attack;
+    if (attack.kind !== 'ranged') return this.face(self, target);
+    if (targetDist < attack.keepAway) {
+      const away = dirTo(target, self);
+      const retreat = { x: self.x + away.x * 32, y: self.y + away.y * 32 };
+      const intent = this.moveTo(self, retreat, this.cfg.chaseSpeed);
+      this.facing = dirTo(self, target);
+      return intent;
+    }
+    if (targetDist > attack.range) return this.moveTo(self, target, this.cfg.chaseSpeed);
+    return this.face(self, target);
   }
 
   private moveTo(self: Vector, goal: Vector, speed: number): MobIntent {

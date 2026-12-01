@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { DEBUG } from '../config.ts';
-import { Mob } from '../entities/Mob.ts';
+import { Mob, type MobContext } from '../entities/Mob.ts';
 import { Player } from '../entities/Player.ts';
+import { Projectile } from '../entities/Projectile.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
@@ -18,6 +19,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   protected hittables: Hittable[] = [];
   private sparrings: SparringDummy[] = [];
   private mobs: Mob[] = [];
+  private projectiles: Projectile[] = [];
   private bars!: StatBars;
 
   /** Ключ Tiled-карты для этой сцены. */
@@ -48,6 +50,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
     for (const mob of this.mobs) mob.tick(delta);
+    for (const projectile of this.projectiles) projectile.tick(delta);
+    this.projectiles = this.projectiles.filter((p) => p.alive);
     this.resolvePlayerHits();
     this.bars.draw(this.player.health.ratio, this.player.stamina.ratio);
 
@@ -76,11 +80,27 @@ export abstract class ExplorationScene extends Phaser.Scene {
   }
 
   private spawnMobs(): Mob[] {
-    const canSee = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-      hasLineOfSight(this.world.walls, a, b);
+    const { walls, nav } = this.world;
+    const ctx: MobContext = {
+      target: this.player,
+      nav,
+      canSee: (a, b) => hasLineOfSight(walls, a, b),
+      fireProjectile: (spec) => {
+        // Снаряд гаснет о стены и деревья, над водой пролетает.
+        const blocks = (x: number, y: number) =>
+          Boolean(walls.getTileAtWorldXY(x, y)?.properties?.opaque);
+        this.projectiles.push(new Projectile(this, spec, this.player, blocks));
+      },
+      alertAllies: (source, radius, at) => {
+        for (const mob of this.mobs) {
+          if (mob === source || !mob.isAlive()) continue;
+          if (Math.hypot(mob.x - source.x, mob.y - source.y) <= radius) mob.brain.notify(at);
+        }
+      },
+    };
     return this.world.mobs.map(({ pos, type }) => {
       if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
-      return new Mob(this, pos.x, pos.y, MOB_TYPES[type], this.player, canSee, this.world.nav);
+      return new Mob(this, pos.x, pos.y, MOB_TYPES[type], ctx);
     });
   }
 

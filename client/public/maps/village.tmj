@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 11,
+ "nextobjectid": 15,
  "layers": [
   {
    "id": 1,
@@ -4205,7 +4205,7 @@
       {
        "name": "type",
        "type": "string",
-       "value": "husk"
+       "value": "spitter"
       }
      ]
     },
@@ -4224,7 +4224,7 @@
       {
        "name": "type",
        "type": "string",
-       "value": "husk"
+       "value": "brute"
       }
      ]
     },
@@ -4244,6 +4244,82 @@
        "name": "type",
        "type": "string",
        "value": "husk"
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "mob",
+     "type": "",
+     "point": true,
+     "x": 104,
+     "y": 504,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "type",
+       "type": "string",
+       "value": "hound"
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "mob",
+     "type": "",
+     "point": true,
+     "x": 136,
+     "y": 520,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "type",
+       "type": "string",
+       "value": "hound"
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "mob",
+     "type": "",
+     "point": true,
+     "x": 680,
+     "y": 248,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "type",
+       "type": "string",
+       "value": "spitter"
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "mob",
+     "type": "",
+     "point": true,
+     "x": 472,
+     "y": 216,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "type",
+       "type": "string",
+       "value": "bellringer"
       }
      ]
     }

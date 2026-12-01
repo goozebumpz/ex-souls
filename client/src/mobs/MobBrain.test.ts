@@ -4,6 +4,7 @@ import { MobBrain, type MobIntent } from './MobBrain.ts';
 import { MOB_TYPES } from './types.ts';
 
 const cfg = MOB_TYPES.husk;
+const range = cfg.attack.range;
 const HOME = { x: 0, y: 0 };
 const STEP = 10;
 
@@ -97,7 +98,7 @@ describe('MobBrain: бой', () => {
     expect(['windup', 'recover']).toContain(sim.kind);
     expect(
       sim.target && Math.hypot(sim.target.x - sim.self.x, sim.target.y - sim.self.y),
-    ).toBeLessThanOrEqual(cfg.attackRange);
+    ).toBeLessThanOrEqual(range);
   });
 
   it('бьёт ровно один раз по окончании анонса, в сторону цели', () => {
@@ -205,5 +206,66 @@ describe('MobBrain: навигация и память', () => {
       brain.update(STEP, { self: HOME, target: null, canSee: false });
     }
     expect(pick).toBeGreaterThan(3);
+  });
+});
+
+describe('MobBrain: виды атак', () => {
+  it('гончая после анонса делает рывок вперёд и потом восстанавливается', () => {
+    const hound = MOB_TYPES.hound;
+    const brain = new MobBrain(hound, HOME, () => 0.5);
+    let self = { ...HOME };
+    const target = { x: 40, y: 0 };
+    brain.provoke();
+    const kinds: string[] = [];
+    let afterLungeX: number | null = null;
+    for (let t = 0; t < 2000; t += STEP) {
+      const intent = brain.update(STEP, { self, target, canSee: true });
+      self = { x: self.x + (intent.move.x * intent.speed * STEP) / 1000, y: self.y };
+      if (kinds.at(-1) !== brain.state.kind) kinds.push(brain.state.kind);
+      if (afterLungeX === null && kinds.includes('lunge') && brain.state.kind === 'recover') {
+        afterLungeX = self.x;
+      }
+    }
+    expect(kinds.slice(0, 3)).toEqual(['windup', 'lunge', 'recover']);
+    // Рывок пронёс гончую вперёд примерно на свою дистанцию.
+    expect(afterLungeX).toBeGreaterThan(hound.attack.distance * 0.8);
+  });
+
+  it('плевальщик на кулдауне отходит от слишком близкой цели и подходит к дальней', () => {
+    const spitter = MOB_TYPES.spitter;
+    const brain = new MobBrain(spitter, HOME, () => 0.5);
+    brain.provoke();
+    const near = { x: 20, y: 0 };
+    // Выстрел и восстановление; кулдаун ещё идёт.
+    for (let t = 0; t < spitter.windupMs + spitter.recoverMs + STEP * 2; t += STEP) {
+      brain.update(STEP, { self: HOME, target: near, canSee: true });
+    }
+    expect(brain.state.kind).toBe('chase');
+    const retreat = brain.update(STEP, { self: HOME, target: near, canSee: true });
+    expect(retreat.move.x).toBeLessThan(-0.9);
+
+    const far = { x: 300, y: 0 };
+    const approach = brain.update(STEP, { self: HOME, target: far, canSee: true });
+    expect(approach.move.x).toBeGreaterThan(0.9);
+  });
+
+  it('плевальщик стреляет с дистанции, а не подходит вплотную', () => {
+    const spitter = MOB_TYPES.spitter;
+    const brain = new MobBrain(spitter, HOME, () => 0.5);
+    brain.provoke();
+    const target = { x: spitter.attack.range - 10, y: 0 };
+    let strikes = 0;
+    for (let t = 0; t < spitter.windupMs + 100; t += STEP) {
+      if (brain.update(STEP, { self: HOME, target, canSee: true }).strike) strikes++;
+    }
+    expect(strikes).toBe(1);
+  });
+
+  it('тревога от союзника поднимает патрульного и ведёт к месту', () => {
+    const brain = new MobBrain(cfg, HOME, () => 0.5);
+    brain.notify({ x: 100, y: 0 });
+    expect(brain.state).toMatchObject({ kind: 'chase', lastSeen: { x: 100, y: 0 } });
+    const intent = brain.update(STEP, { self: HOME, target: { x: 0, y: 300 }, canSee: false });
+    expect(intent.move.x).toBeGreaterThan(0.9);
   });
 });
