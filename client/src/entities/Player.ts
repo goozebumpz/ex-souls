@@ -32,6 +32,7 @@ const OUTCOME_TEXT: Partial<Record<HitOutcome, { text: string; color: string }>>
   blocked: { text: 'блок', color: COLORS.textDim },
   guardBroken: { text: 'блок пробит', color: COLORS.text },
   evaded: { text: 'уклонение', color: COLORS.textDim },
+  warded: { text: 'оберег', color: COLORS.manaText },
 };
 
 /** Игрок: блок-плейсхолдер с top-down движением, боем, стаминой и HP. */
@@ -182,6 +183,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       floatText(this.scene, this.x, this.y - 16, text, { color: COLORS.textDim });
       return;
     }
+    // Бесполезный каст не тратит ману и откат.
+    const useless = spellUselessReason(check.spell, this.health.current >= this.health.max);
+    if (useless) {
+      floatText(this.scene, this.x, this.y - 16, useless, { color: COLORS.textDim });
+      return;
+    }
     // Каст — как питьё: персонаж занят, перекат и удар недоступны; мана тратится по завершении.
     this.combat.startUse(SPELLS[check.spell].castMs, () => this.applySpell(slot, check.spell));
   }
@@ -211,6 +218,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         });
         return;
       }
+      case 'heal': {
+        const before = this.health.current;
+        this.health.heal(cfg.effect.amount);
+        const healed = Math.round(this.health.current - before);
+        floatText(this.scene, this.x, this.y - 12, `+${healed}`, { color: COLORS.heal });
+        return;
+      }
+      case 'ward':
+        this.combat.applyWard(cfg.effect.amount, cfg.effect.durationMs);
+        floatText(this.scene, this.x, this.y - 12, 'оберег', { color: COLORS.manaText });
+        return;
     }
   }
 
@@ -331,6 +349,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const s = this.combat.state;
     this.fx.clear();
     this.setAlpha(1).setTint(this.hurtMs > 0 ? COLORS.playerHurt : COLORS.player);
+    // Оберег — круг вокруг персонажа; тускнеет по мере того, как поглощает урон.
+    const ward = this.combat.ward;
+    if (ward) {
+      this.fx.lineStyle(1, COLORS.shield, 0.3 + 0.6 * (ward.amount / ward.maxAmount));
+      this.fx.strokeCircle(this.x, this.y, 13);
+    }
 
     switch (s.kind) {
       case 'roll':
@@ -412,4 +436,12 @@ export function useBlockReason(id: ItemId): string | null {
   if (def.effect.kind !== 'food' || def.effect.buff) return null;
   const { energy } = session;
   return energy.current(clock.now()) >= energy.max ? 'энергия полная' : null;
+}
+
+/** Почему заклинание сейчас ничего не даст (null — даст): очищение без Тлена, лечение при полном HP. */
+function spellUselessReason(spell: SpellId, fullHp: boolean): string | null {
+  const { effect } = SPELLS[spell];
+  if (effect.kind === 'cureInfection' && session.infection.current <= 0) return 'Тлена нет';
+  if (effect.kind === 'heal' && fullHp) return 'здоровье полное';
+  return null;
 }

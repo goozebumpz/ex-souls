@@ -67,8 +67,9 @@ export const LOOT_TABLES = {
       { item: 'antidote', weight: 35 },
       { item: 'cloth', weight: 20, min: 1, max: 2 },
       { item: 'forester_axe', weight: 10 },
-      // Руна — пока только лутом; крафт на алтаре — T-308.
-      { item: 'rune_purify', weight: 15 },
+      // Руны — пока только лутом; крафт на алтаре — T-308.
+      { item: 'rune_purify', weight: 10 },
+      { item: 'rune_ward', weight: 10 },
     ],
   },
   chest_village: {
@@ -92,7 +93,8 @@ export const LOOT_TABLES = {
       { item: 'cloth', weight: 40, min: 1, max: 2 },
       { item: 'herb_seed', weight: 20, min: 2, max: 3 },
       { item: 'forester_axe', weight: 15 },
-      { item: 'rune_purify', weight: 8 },
+      { item: 'rune_purify', weight: 6 },
+      { item: 'rune_mend', weight: 6 },
       { item: 'mana_draught', weight: 15 },
     ],
   },

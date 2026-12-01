@@ -295,3 +295,33 @@ describe('экипировка и предметы', () => {
     expect(c.startUse(700, () => {})).toBe(false);
   });
 });
+
+describe('оберег (руна, T-402)', () => {
+  const FROM = { x: -1, y: 0 };
+
+  it('поглощает удар целиком: ни урона, ни оглушения', () => {
+    const c = new PlayerCombat();
+    c.applyWard(30, 5000);
+    expect(c.receiveHit(12, FROM)).toBe('warded');
+    expect(c.health.current).toBe(COMBAT.player.hp);
+    expect(c.state.kind).toBe('idle');
+    expect(c.ward?.amount).toBe(18);
+  });
+
+  it('пробитый оберег пропускает остаток и исчезает; броня считается до оберега', () => {
+    const c = new PlayerCombat();
+    c.armorReduction = 0.5;
+    c.applyWard(5, 5000);
+    expect(c.receiveHit(20, FROM)).toBe('hit');
+    expect(c.health.current).toBe(COMBAT.player.hp - 5);
+    expect(c.ward).toBeNull();
+  });
+
+  it('истекает по времени', () => {
+    const c = new PlayerCombat();
+    c.applyWard(30, 100);
+    run(c, 100);
+    expect(c.ward).toBeNull();
+    expect(c.receiveHit(12, FROM)).toBe('hit');
+  });
+});

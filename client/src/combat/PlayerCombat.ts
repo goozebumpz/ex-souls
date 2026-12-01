@@ -51,7 +51,15 @@ export interface CombatInput {
  * evaded — i-frames переката; parried — парирование (атакующий оглушён); blocked — принят на блок за стамину;
  * guardBroken — на блок не хватило стамины; hit — пропущен.
  */
-export type HitOutcome = 'evaded' | 'parried' | 'blocked' | 'guardBroken' | 'hit';
+/** warded — удар целиком поглотил оберег (руна, T-402): ни урона, ни оглушения, ни заражения. */
+export type HitOutcome = 'evaded' | 'parried' | 'blocked' | 'guardBroken' | 'warded' | 'hit';
+
+/** Оберег: поглощает урон (после брони), пока не кончится запас или время. */
+export interface Ward {
+  amount: number;
+  maxAmount: number;
+  remainingMs: number;
+}
 
 /**
  * Боевая машина состояний игрока: лёгкая атака с комбо, заряженная тяжёлая, перекат с i-frames,
@@ -71,6 +79,8 @@ export class PlayerCombat {
   private bufferedRoll: number | null = null;
   private nextSwingId = 1;
   private msSinceBlock = Number.POSITIVE_INFINITY;
+  /** Действующий оберег (null — нет). */
+  ward: Ward | null = null;
 
   constructor(stamina = new Stamina(), health = new Health(COMBAT.player.hp)) {
     this.stamina = stamina;
@@ -83,6 +93,10 @@ export class PlayerCombat {
     this.bufferedAttack = ageBuffer(this.bufferedAttack, dtMs, attackPressed);
     this.bufferedRoll = ageBuffer(this.bufferedRoll, dtMs, input.rollPressed);
     if (this.state.kind !== 'blocking') this.msSinceBlock += dtMs;
+    if (this.ward) {
+      this.ward.remainingMs -= dtMs;
+      if (this.ward.remainingMs <= 0) this.ward = null;
+    }
 
     const s = this.state;
     switch (s.kind) {
@@ -196,12 +210,15 @@ export class PlayerCombat {
         return 'blocked';
       }
       this.stamina.exhaust();
-      this.takeDamage(damage, COMBAT.stagger.guardBreakMs);
-      return 'guardBroken';
+      return this.takeDamage(damage, COMBAT.stagger.guardBreakMs) ? 'guardBroken' : 'warded';
     }
 
-    this.takeDamage(damage, COMBAT.stagger.hitMs);
-    return 'hit';
+    return this.takeDamage(damage, COMBAT.stagger.hitMs) ? 'hit' : 'warded';
+  }
+
+  /** Наложить оберег: новый заменяет прежний. */
+  applyWard(amount: number, durationMs: number): void {
+    this.ward = { amount, maxAmount: amount, remainingMs: durationMs };
   }
 
   /** Удар, хитбокс которого сейчас активен. */
@@ -361,11 +378,21 @@ export class PlayerCombat {
     this.state = { kind: 'blocking', heldMs: 0, dir, canParry };
   }
 
-  private takeDamage(damage: number, staggerMs: number): void {
-    this.health.damage(damage * (1 - this.armorReduction));
+  /** Урон после брони и оберега. false — оберег поглотил всё: ни урона, ни оглушения. */
+  private takeDamage(damage: number, staggerMs: number): boolean {
+    let left = damage * (1 - this.armorReduction);
+    if (this.ward) {
+      const absorbed = Math.min(this.ward.amount, left);
+      this.ward.amount -= absorbed;
+      left -= absorbed;
+      if (this.ward.amount <= 0) this.ward = null;
+      if (left <= 0) return false;
+    }
+    this.health.damage(left);
     this.bufferedAttack = null;
     this.bufferedRoll = null;
     this.state = { kind: 'stagger', remainingMs: staggerMs };
+    return true;
   }
 
   private takeAttack(): boolean {
