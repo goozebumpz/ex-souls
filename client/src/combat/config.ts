@@ -38,11 +38,47 @@ export const COMBAT = {
     speed: 210,
   },
 
+  player: {
+    hp: 100,
+    /** Скорость бега, px/с (ходьба — PLAYER_SPEED). Безликий бегает на ~90% от неё (PRD §5.4). */
+    runSpeed: 150,
+  },
+
+  stamina: {
+    max: 100,
+    regenPerSec: 30,
+    /** Пауза регенерации после любой траты. */
+    regenPauseMs: 800,
+  },
+
+  /** Стоимость действий в стамине (PRD §6). */
+  cost: {
+    light: 12,
+    heavy: 25,
+    roll: 18,
+    blockPerHit: 20,
+    runPerSec: 8,
+  },
+
+  block: {
+    /** Первые мс блока — окно парирования. */
+    parryWindowMs: 150,
+    /** Блок, поднятый раньше этого времени после предыдущего, не даёт парирования: спам не работает. */
+    parryCooldownMs: 400,
+  },
+
+  /** Оглушение игрока после попадания по нему. */
+  stagger: {
+    hitMs: 200,
+    guardBreakMs: 600,
+  },
+
   /** Множители скорости ходьбы по состояниям. */
   moveMultiplier: {
     charging: 0.35,
     attackCommitted: 0.15,
     attackRecovery: 0.4,
     rollRecovery: 0.5,
+    blocking: 0.5,
   },
 } as const;

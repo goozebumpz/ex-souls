@@ -38,8 +38,8 @@ export class LocationScene extends ExplorationScene {
       this,
       hint,
       () =>
-        `${input.label('attack')} — удар (удерж. — тяжёлый)  ${input.label('roll')} — перекат  ` +
-        'жёлтые выходы — домой',
+        `${input.label('run')} бег  ${input.label('attack')} удар/удерж.  ` +
+        `${input.label('block')} блок (вовремя — парирование)  ${input.label('roll')} перекат`,
     );
   }
 }

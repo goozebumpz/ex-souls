@@ -17,6 +17,14 @@ export const COLORS = {
   dummy: 0x9c7a4a,
   swingLight: 0xffffff,
   swingHeavy: 0xd9a441,
+  shield: 0x8fb3d9,
+  playerHurt: 0xd96060,
+  sparring: 0x7a5a8a,
+  sparringWindup: 0xd04030,
+  stunned: 0x6080d0,
+  barBackground: 0x0b0908,
+  hp: 0xb03a2e,
+  stamina: 0x5f9e4a,
   hudBackground: 'rgba(11, 9, 8, 0.75)',
 } as const;
 

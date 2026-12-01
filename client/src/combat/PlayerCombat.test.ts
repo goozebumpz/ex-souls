@@ -3,7 +3,13 @@ import { COMBAT } from './config.ts';
 import { type CombatInput, PlayerCombat } from './PlayerCombat.ts';
 
 const RIGHT = { x: 1, y: 0 };
-const base: CombatInput = { attackDown: false, rollPressed: false, aim: RIGHT, rollDir: RIGHT };
+const base: CombatInput = {
+  attackDown: false,
+  rollPressed: false,
+  blockDown: false,
+  aim: RIGHT,
+  rollDir: RIGHT,
+};
 const STEP = 10;
 
 /** Гоняет машину шагами по 10 мс с одним и тем же вводом. */
@@ -144,5 +150,103 @@ describe('перекат', () => {
     expect(c.state.kind).toBe('rollRecovery');
     c.update(STEP, { ...base, rollPressed: true });
     expect(c.state.kind).toBe('rollRecovery');
+  });
+});
+
+describe('стамина', () => {
+  it('удары и перекат тратят стамину по PRD', () => {
+    const c = new PlayerCombat();
+    tap(c);
+    expect(c.stamina.current).toBe(100 - COMBAT.cost.light);
+    run(c, 1000);
+    const before = c.stamina.current;
+    c.update(STEP, { ...base, rollPressed: true });
+    expect(c.stamina.current).toBeCloseTo(before - COMBAT.cost.roll);
+  });
+
+  it('без стамины перекат не выполняется', () => {
+    const c = new PlayerCombat();
+    c.stamina.exhaust();
+    c.update(STEP, { ...base, rollPressed: true });
+    expect(c.state.kind).toBe('idle');
+  });
+
+  it('можно действовать, пока стамина > 0, даже если её меньше стоимости', () => {
+    const c = new PlayerCombat();
+    c.stamina.current = 5;
+    c.update(STEP, { ...base, rollPressed: true });
+    expect(c.state.kind).toBe('roll');
+    expect(c.stamina.current).toBe(0);
+  });
+});
+
+describe('блок и парирование', () => {
+  const FROM_RIGHT = { x: 1, y: 0 };
+  const FROM_LEFT = { x: -1, y: 0 };
+
+  function startBlock(c: PlayerCombat): void {
+    c.update(STEP, { ...base, blockDown: true });
+  }
+
+  it('удар в первые 150 мс блока парируется без траты стамины и урона', () => {
+    const c = new PlayerCombat();
+    startBlock(c);
+    run(c, 100, { blockDown: true });
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('parried');
+    expect(c.stamina.current).toBe(100);
+    expect(c.health.current).toBe(COMBAT.player.hp);
+  });
+
+  it('после окна парирования удар принимается на блок за 20 стамины', () => {
+    const c = new PlayerCombat();
+    startBlock(c);
+    run(c, 300, { blockDown: true });
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('blocked');
+    expect(c.stamina.current).toBe(100 - COMBAT.cost.blockPerHit);
+    expect(c.health.current).toBe(COMBAT.player.hp);
+  });
+
+  it('удар со спины проходит сквозь блок', () => {
+    const c = new PlayerCombat();
+    startBlock(c);
+    run(c, 300, { blockDown: true });
+    expect(c.receiveHit(12, FROM_LEFT)).toBe('hit');
+    expect(c.health.current).toBe(COMBAT.player.hp - 12);
+  });
+
+  it('нехватка стамины пробивает блок: полный урон и долгое оглушение', () => {
+    const c = new PlayerCombat();
+    startBlock(c);
+    run(c, 300, { blockDown: true });
+    c.stamina.current = 10;
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('guardBroken');
+    expect(c.stamina.current).toBe(0);
+    expect(c.health.current).toBe(COMBAT.player.hp - 12);
+    expect(c.state).toMatchObject({ kind: 'stagger', remainingMs: COMBAT.stagger.guardBreakMs });
+  });
+
+  it('спам блоком не даёт парирования', () => {
+    const c = new PlayerCombat();
+    startBlock(c);
+    run(c, 50, { blockDown: true });
+    run(c, 100); // отпустил
+    startBlock(c);
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('blocked');
+  });
+
+  it('в i-frames переката удар не проходит', () => {
+    const c = new PlayerCombat();
+    c.update(STEP, { ...base, rollPressed: true });
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('evaded');
+    expect(c.health.current).toBe(COMBAT.player.hp);
+  });
+
+  it('пропущенный удар прерывает замах', () => {
+    const c = new PlayerCombat();
+    tap(c);
+    expect(c.receiveHit(12, FROM_RIGHT)).toBe('hit');
+    expect(c.state.kind).toBe('stagger');
+    run(c, COMBAT.stagger.hitMs);
+    expect(c.state.kind).toBe('idle');
   });
 });

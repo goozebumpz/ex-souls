@@ -21,6 +21,8 @@ export interface World {
   exits: Exit[];
   /** Точки тренировочных манекенов. */
   dummies: Phaser.Math.Vector2[];
+  /** Точки манекенов-спаррингов (бьют в ответ). */
+  sparrings: Phaser.Math.Vector2[];
 }
 
 /**
@@ -28,7 +30,7 @@ export interface World {
  * - слой `ground` — пол;
  * - слой `walls` — препятствия, тайлы со свойством `collides`;
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
- *   точки `dummy` (тренировочный манекен).
+ *   точки `dummy` (тренировочный манекен) и `sparring` (манекен, который бьёт в ответ).
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -59,16 +61,16 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
   scene.physics.world.setBounds(0, 0, w, h);
   scene.cameras.main.setBounds(0, 0, w, h);
 
-  const dummies = objects
-    .filter((o) => o.name === 'dummy')
-    .map((o) => new Phaser.Math.Vector2(o.x, o.y));
+  const points = (name: string) =>
+    objects.filter((o) => o.name === name).map((o) => new Phaser.Math.Vector2(o.x, o.y));
 
   return {
     map,
     walls,
     spawn: new Phaser.Math.Vector2(spawnObj.x, spawnObj.y),
     exits,
-    dummies,
+    dummies: points('dummy'),
+    sparrings: points('sparring'),
   };
 }
 

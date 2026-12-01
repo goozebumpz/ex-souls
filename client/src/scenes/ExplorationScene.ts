@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { DEBUG } from '../config.ts';
 import { Player } from '../entities/Player.ts';
+import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { StatBars } from '../ui/StatBars.ts';
 import { createWorld, type Exit, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
@@ -12,6 +14,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   protected world!: World;
   protected player!: Player;
   protected hittables: Hittable[] = [];
+  private sparrings: SparringDummy[] = [];
+  private bars!: StatBars;
 
   /** Ключ Tiled-карты для этой сцены. */
   protected abstract mapKey(): string;
@@ -23,15 +27,27 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.world.walls);
 
     const dummies = this.world.dummies.map((p) => new TrainingDummy(this, p.x, p.y));
-    this.physics.add.collider(this.player, dummies);
-    this.hittables = dummies;
+    this.sparrings = this.world.sparrings.map(
+      (p) => new SparringDummy(this, p.x, p.y, this.player),
+    );
+    this.physics.add.collider(this.player, [...dummies, ...this.sparrings]);
+    this.hittables = [...dummies, ...this.sparrings];
+    this.bars = new StatBars(this);
 
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
   }
 
   update(_time: number, delta: number): void {
     this.player.tick(delta);
+    for (const sparring of this.sparrings) sparring.tick(delta);
     this.resolvePlayerHits();
+    this.bars.draw(this.player.health.ratio, this.player.stamina.ratio);
+
+    // Временно: при смерти — домой с полным HP. Труп и потеря инвентаря — T-205.
+    if (this.player.health.dead) {
+      fadeToScene(this, SceneKey.Home);
+      return;
+    }
     const exit = this.world.exits.find((e) => e.area.contains(this.player.x, this.player.y));
     if (exit) this.leaveThrough(exit);
   }

@@ -1,5 +1,7 @@
 import type { Vector } from '../entities/movement.ts';
 import { COMBAT } from './config.ts';
+import { Health } from './Health.ts';
+import { Stamina } from './Stamina.ts';
 
 export type SwingKind = 'light' | 'heavy';
 
@@ -25,42 +27,63 @@ export type CombatState =
   | { kind: 'charging'; heldMs: number }
   | { kind: 'attack'; swing: Swing; phase: AttackPhase; phaseMs: number }
   | { kind: 'roll'; dir: Vector; elapsedMs: number }
-  | { kind: 'rollRecovery'; elapsedMs: number };
+  | { kind: 'rollRecovery'; elapsedMs: number }
+  | { kind: 'blocking'; heldMs: number; dir: Vector; canParry: boolean }
+  | { kind: 'stagger'; remainingMs: number };
 
 export interface CombatInput {
   /** Кнопка атаки зажата сейчас. */
   attackDown: boolean;
   /** Перекат нажат в этом кадре. */
   rollPressed: boolean;
-  /** Куда бить (курсор / правый стик / движение). */
+  /** Кнопка блока зажата сейчас. */
+  blockDown: boolean;
+  /** Куда бить и куда держать щит (курсор / правый стик / движение). */
   aim: Vector;
   /** Куда катиться (движение, иначе взгляд). */
   rollDir: Vector;
 }
 
 /**
- * Боевая машина состояний игрока: лёгкая атака с комбо, заряженная тяжёлая, перекат с i-frames.
- * Без Phaser: сцена передаёт время и ввод, читает состояние.
+ * Чем закончился удар по игроку:
+ * evaded — i-frames переката; parried — парирование (атакующий оглушён); blocked — принят на блок за стамину;
+ * guardBroken — на блок не хватило стамины; hit — пропущен.
+ */
+export type HitOutcome = 'evaded' | 'parried' | 'blocked' | 'guardBroken' | 'hit';
+
+/**
+ * Боевая машина состояний игрока: лёгкая атака с комбо, заряженная тяжёлая, перекат с i-frames,
+ * блок с парированием, стамина и HP. Без Phaser: сцена передаёт время и ввод, читает состояние.
  */
 export class PlayerCombat {
   state: CombatState = { kind: 'idle' };
+  readonly stamina: Stamina;
+  readonly health: Health;
   private prevAttackDown = false;
   /** Возраст отложенного нажатия, мс; null — нажатия нет. */
   private bufferedAttack: number | null = null;
   private bufferedRoll: number | null = null;
   private nextSwingId = 1;
+  private msSinceBlock = Number.POSITIVE_INFINITY;
+
+  constructor(stamina = new Stamina(), health = new Health(COMBAT.player.hp)) {
+    this.stamina = stamina;
+    this.health = health;
+  }
 
   update(dtMs: number, input: CombatInput): void {
     const attackPressed = input.attackDown && !this.prevAttackDown;
     this.prevAttackDown = input.attackDown;
     this.bufferedAttack = ageBuffer(this.bufferedAttack, dtMs, attackPressed);
     this.bufferedRoll = ageBuffer(this.bufferedRoll, dtMs, input.rollPressed);
+    if (this.state.kind !== 'blocking') this.msSinceBlock += dtMs;
 
     const s = this.state;
     switch (s.kind) {
       case 'idle':
-        if (this.takeRoll()) {
-          this.startRoll(input.rollDir);
+        if (this.tryRoll(input.rollDir)) return;
+        if (input.blockDown) {
+          this.startBlock(input.aim);
           return;
         }
         if (this.takeAttack()) {
@@ -71,10 +94,7 @@ export class PlayerCombat {
         return;
 
       case 'pressing': {
-        if (this.takeRoll()) {
-          this.startRoll(input.rollDir);
-          return;
-        }
+        if (this.tryRoll(input.rollDir)) return;
         const held = s.heldMs + dtMs;
         if (!input.attackDown) this.startLight(1, input.aim);
         else if (held >= COMBAT.holdThresholdMs) this.state = { kind: 'charging', heldMs: held };
@@ -83,10 +103,7 @@ export class PlayerCombat {
       }
 
       case 'charging': {
-        if (this.takeRoll()) {
-          this.startRoll(input.rollDir);
-          return;
-        }
+        if (this.tryRoll(input.rollDir)) return;
         // Отпустил до конца заряда — удар отменяется.
         if (!input.attackDown) {
           this.state = { kind: 'idle' };
@@ -118,7 +135,46 @@ export class PlayerCombat {
         else s.elapsedMs = elapsed;
         return;
       }
+
+      case 'blocking':
+        if (this.tryRoll(input.rollDir)) return;
+        if (!input.blockDown) {
+          this.state = { kind: 'idle' };
+          this.msSinceBlock = 0;
+          return;
+        }
+        s.heldMs += dtMs;
+        s.dir = input.aim;
+        return;
+
+      case 'stagger':
+        s.remainingMs -= dtMs;
+        if (s.remainingMs <= 0) this.state = { kind: 'idle' };
+        return;
     }
+  }
+
+  /**
+   * Удар по игроку. `toAttacker` — единичный вектор от игрока к атакующему: блок держит только спереди (±90°).
+   */
+  receiveHit(damage: number, toAttacker: Vector): HitOutcome {
+    if (this.health.dead) return 'hit';
+    if (this.invulnerable) return 'evaded';
+
+    const s = this.state;
+    if (s.kind === 'blocking' && s.dir.x * toAttacker.x + s.dir.y * toAttacker.y > 0) {
+      if (s.canParry && s.heldMs < COMBAT.block.parryWindowMs) return 'parried';
+      if (this.stamina.current >= COMBAT.cost.blockPerHit) {
+        this.stamina.trySpend(COMBAT.cost.blockPerHit);
+        return 'blocked';
+      }
+      this.stamina.exhaust();
+      this.takeDamage(damage, COMBAT.stagger.guardBreakMs);
+      return 'guardBroken';
+    }
+
+    this.takeDamage(damage, COMBAT.stagger.hitMs);
+    return 'hit';
   }
 
   /** Удар, хитбокс которого сейчас активен. */
@@ -130,6 +186,17 @@ export class PlayerCombat {
   get invulnerable(): boolean {
     const s = this.state;
     return s.kind === 'roll' && s.elapsedMs < COMBAT.roll.iframesMs;
+  }
+
+  /** Сейчас идёт окно парирования. */
+  get parrying(): boolean {
+    const s = this.state;
+    return s.kind === 'blocking' && s.canParry && s.heldMs < COMBAT.block.parryWindowMs;
+  }
+
+  /** Можно ли сейчас бежать (бег — только в свободном состоянии). */
+  get canRun(): boolean {
+    return this.state.kind === 'idle' || this.state.kind === 'pressing';
   }
 
   /** Скорость переката, если игрок катится (движение тогда задаётся им, а не вводом). */
@@ -150,7 +217,10 @@ export class PlayerCombat {
         return s.phase === 'recovery' ? m.attackRecovery : m.attackCommitted;
       case 'rollRecovery':
         return m.rollRecovery;
+      case 'blocking':
+        return m.blocking;
       case 'roll':
+      case 'stagger':
         return 0;
       default:
         return 1;
@@ -185,8 +255,9 @@ export class PlayerCombat {
     }
 
     if (s.phase !== 'recovery') return;
-    if (this.takeRoll()) {
-      this.startRoll(input.rollDir);
+    if (this.tryRoll(input.rollDir)) return;
+    if (input.blockDown) {
+      this.startBlock(input.aim);
       return;
     }
     const { kind, comboStep } = s.swing;
@@ -196,12 +267,20 @@ export class PlayerCombat {
   }
 
   private startLight(step: number, aim: Vector): void {
+    if (!this.stamina.trySpend(COMBAT.cost.light)) {
+      this.state = { kind: 'idle' };
+      return;
+    }
     const l = COMBAT.light;
     const multiplier = l.comboMultipliers[step - 1] ?? 1;
     this.startSwing('light', step, l.damage * multiplier, aim, l.reach, l.radius, 'windup');
   }
 
   private startHeavy(aim: Vector): void {
+    if (!this.stamina.trySpend(COMBAT.cost.heavy)) {
+      this.state = { kind: 'idle' };
+      return;
+    }
     const h = COMBAT.heavy;
     const damage = COMBAT.light.damage * h.damageMultiplier;
     // Заряд и был замахом — удар сразу активен.
@@ -230,15 +309,26 @@ export class PlayerCombat {
     this.state = { kind: 'attack', swing, phase, phaseMs: 0 };
   }
 
-  private startRoll(dir: Vector): void {
+  /** Перекат, если он запрошен и хватает стамины. */
+  private tryRoll(dir: Vector): boolean {
+    if (this.bufferedRoll === null || !this.stamina.canAct) return false;
+    this.bufferedRoll = null;
+    this.stamina.trySpend(COMBAT.cost.roll);
     this.bufferedAttack = null;
     this.state = { kind: 'roll', dir, elapsedMs: 0 };
+    return true;
   }
 
-  private takeRoll(): boolean {
-    if (this.bufferedRoll === null) return false;
+  private startBlock(dir: Vector): void {
+    const canParry = this.msSinceBlock >= COMBAT.block.parryCooldownMs;
+    this.state = { kind: 'blocking', heldMs: 0, dir, canParry };
+  }
+
+  private takeDamage(damage: number, staggerMs: number): void {
+    this.health.damage(damage);
+    this.bufferedAttack = null;
     this.bufferedRoll = null;
-    return true;
+    this.state = { kind: 'stagger', remainingMs: staggerMs };
   }
 
   private takeAttack(): boolean {

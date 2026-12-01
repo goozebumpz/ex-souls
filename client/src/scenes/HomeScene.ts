@@ -28,8 +28,8 @@ export class HomeScene extends ExplorationScene {
       this,
       hint,
       () =>
-        `${moveLabel()} — ходить  ${input.label('attack')} — удар (удерж. — тяжёлый)  ` +
-        `${input.label('roll')} — перекат  ${input.label('pause')} — меню`,
+        `${moveLabel()} ходить  ${input.label('run')} бег  ${input.label('attack')} удар/удерж.  ` +
+        `${input.label('block')} блок  ${input.label('roll')} перекат  ${input.label('pause')} меню`,
     );
   }
 
