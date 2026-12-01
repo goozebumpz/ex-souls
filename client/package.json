@@ -1,0 +1,19 @@
+{
+  "name": "@ex-souls/client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@ex-souls/shared": "workspace:*",
+    "phaser": "4.2.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6"
+  }
+}
