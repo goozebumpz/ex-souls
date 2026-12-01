@@ -1,0 +1,65 @@
+import Phaser from 'phaser';
+
+/** Имя тайлсета в Tiled-картах и ключ его текстуры (загружается в BootScene). */
+export const TILESET_NAME = 'placeholder';
+export const TILESET_TEXTURE = 'tiles-placeholder';
+
+/** Карты, которые знает клиент (до загрузки конфига с сервера — T-501). */
+export const MAP_KEYS = ['home', 'village'] as const;
+export type MapKey = (typeof MAP_KEYS)[number];
+
+export interface Exit {
+  area: Phaser.Geom.Rectangle;
+  /** 'home' — домой, иначе id локации. */
+  target: string;
+}
+
+export interface World {
+  map: Phaser.Tilemaps.Tilemap;
+  walls: Phaser.Tilemaps.TilemapLayer;
+  spawn: Phaser.Math.Vector2;
+  exits: Exit[];
+}
+
+/**
+ * Строит мир из Tiled-карты. Ожидаемая структура карты:
+ * - слой `ground` — пол;
+ * - слой `walls` — препятствия, тайлы со свойством `collides`;
+ * - объектный слой `objects`: точка `spawn` и прямоугольники `exit` со строковым свойством `target`.
+ */
+export function createWorld(scene: Phaser.Scene, key: string): World {
+  const map = scene.make.tilemap({ key });
+  const tileset = map.addTilesetImage(TILESET_NAME, TILESET_TEXTURE);
+  if (!tileset) throw new Error(`Map "${key}": tileset "${TILESET_NAME}" not found`);
+
+  const ground = map.createLayer('ground', tileset);
+  const walls = map.createLayer('walls', tileset);
+  if (!ground || !walls) throw new Error(`Map "${key}": layers "ground" and "walls" are required`);
+  // Phaser 4 может вернуть TilemapGPULayer (только отрисовка); для коллизий нужен обычный слой.
+  if (!(walls instanceof Phaser.Tilemaps.TilemapLayer)) {
+    throw new Error(`Map "${key}": layer "walls" must be a regular TilemapLayer`);
+  }
+  walls.setCollisionByProperty({ collides: true });
+
+  const objects = map.getObjectLayer('objects')?.objects ?? [];
+  const spawnObj = objects.find((o) => o.name === 'spawn');
+  if (!spawnObj) throw new Error(`Map "${key}": object "spawn" is required`);
+
+  const exits = objects
+    .filter((o) => o.name === 'exit')
+    .map((o) => ({
+      area: new Phaser.Geom.Rectangle(o.x, o.y, o.width, o.height),
+      target: String(readProperty(o, 'target') ?? 'home'),
+    }));
+
+  const { widthInPixels: w, heightInPixels: h } = map;
+  scene.physics.world.setBounds(0, 0, w, h);
+  scene.cameras.main.setBounds(0, 0, w, h);
+
+  return { map, walls, spawn: new Phaser.Math.Vector2(spawnObj.x, spawnObj.y), exits };
+}
+
+function readProperty(obj: Phaser.Types.Tilemaps.TiledObject, name: string): unknown {
+  const props = obj.properties as { name: string; value: unknown }[] | undefined;
+  return props?.find((p) => p.name === name)?.value;
+}

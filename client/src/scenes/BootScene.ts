@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config.ts';
+import { MAP_KEYS, TILESET_TEXTURE } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 
 /** Загрузка ассетов с полосой прогресса и генерация текстур-плейсхолдеров. */
@@ -19,7 +20,11 @@ export class BootScene extends Phaser.Scene {
       bar.width = barWidth * value;
     });
 
-    // Здесь будут this.load.* реальных ассетов (T-006).
+    this.load.image(TILESET_TEXTURE, 'tilesets/placeholder.png');
+    for (const key of MAP_KEYS) {
+      this.load.tilemapTiledJSON(key, `maps/${key}.tmj`);
+    }
+    // Спрайты и звуки — T-006.
   }
 
   create(): void {
