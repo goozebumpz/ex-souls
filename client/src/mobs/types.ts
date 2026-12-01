@@ -1,3 +1,5 @@
+import type { LootTableId } from '../loot/tables.ts';
+
 /** Как моб атакует. Дистанции в px, скорости в px/с. */
 export type MobAttack =
   /** Удар по сектору перед собой. */
@@ -22,8 +24,10 @@ export interface MobConfig {
   /** Цвет плейсхолдера. */
   color: number;
   size: number;
-  /** Элита: обводка, полоска HP, лучший лут (T-110). */
+  /** Элита: обводка, полоска HP, лучший лут. */
   elite?: boolean;
+  /** Таблица дропа при смерти. */
+  loot: LootTableId;
 
   patrolSpeed: number;
   chaseSpeed: number;
@@ -68,6 +72,7 @@ export const MOB_TYPES = {
   /** Оболочка — заражённый, чья душа уже ушла. Эталон сложности 1 (PRD §6). */
   husk: {
     ...BASE,
+    loot: 'husk',
     name: 'Оболочка',
     hp: 40,
     damage: 12,
@@ -87,6 +92,7 @@ export const MOB_TYPES = {
   /** Распухший — громила: медленный, живучий, бьёт широко и больно, тяжёлым ударом не сбить. */
   brute: {
     ...BASE,
+    loot: 'brute',
     name: 'Распухший',
     hp: 110,
     damage: 26,
@@ -107,6 +113,7 @@ export const MOB_TYPES = {
   /** Гончая — заражённый пёс: хрупкий, быстрее шага игрока, атакует рывком. */
   hound: {
     ...BASE,
+    loot: 'hound',
     name: 'Гончая',
     hp: 22,
     damage: 8,
@@ -127,6 +134,7 @@ export const MOB_TYPES = {
   /** Плевальщик — держит дистанцию и плюётся заразой; снаряд можно заблокировать или пройти перекатом. */
   spitter: {
     ...BASE,
+    loot: 'spitter',
     name: 'Плевальщик',
     hp: 30,
     damage: 10,
@@ -153,6 +161,7 @@ export const MOB_TYPES = {
   /** Звонарь — элита деревни (лор: колокол, который звонит сам). Заметив игрока, созывает мобов вокруг. */
   bellringer: {
     ...BASE,
+    loot: 'bellringer',
     name: 'Звонарь',
     elite: true,
     hp: 160,

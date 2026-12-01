@@ -33,6 +33,8 @@ export interface MobContext {
   fireProjectile(spec: ProjectileSpec): void;
   /** Поднять тревогу у мобов в радиусе: цель видели в точке `at`. */
   alertAllies(source: Mob, radius: number, at: Vector): void;
+  /** Моб умер — бросить его таблицу дропа. */
+  dropLoot(source: Mob): void;
 }
 
 /** Моб: ИИ из MobBrain, физика Phaser, HP, анонс и атака (удар, рывок или выстрел). */
@@ -199,6 +201,7 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
   }
 
   private die(): void {
+    this.ctx.dropLoot(this);
     this.setVelocity(0, 0);
     if (this.body) this.body.enable = false;
     this.fx.clear();

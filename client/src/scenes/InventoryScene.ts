@@ -4,6 +4,7 @@ import type { Player } from '../entities/Player.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
+import type { Stack } from '../items/Inventory.ts';
 import { session } from '../state/session.ts';
 import { bindDeviceText } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
@@ -23,15 +24,22 @@ const QUICK_SIZE = 20;
 
 export interface InventorySceneData {
   player: Player;
+  /** Выброшенная стопка — сцена кладёт её на землю. */
+  onDrop: (stack: Stack) => void;
 }
 
 /**
  * Инвентарь вылазки поверх локации. Мир не на паузе (как в souls): игрок стоит и беззащитен.
- * Перекладывание предметов между слотами и выбрасывание — позже (T-110).
+ * Перекладывание: M/RB — взять и положить, или перетащить мышью. Выбросить: X/LB.
  */
 export class InventoryScene extends Phaser.Scene {
   private player!: Player;
+  private onDrop!: (stack: Stack) => void;
   private cursor = 0;
+  /** Слот, который сейчас перекладывают (null — ничего). */
+  private carrying: number | null = null;
+  /** После перетаскивания мышью не считать отпускание кнопки кликом. */
+  private suppressClick = false;
   private g!: Phaser.GameObjects.Graphics;
   private cellGlyphs: Phaser.GameObjects.Text[] = [];
   private cellCounts: Phaser.GameObjects.Text[] = [];
@@ -50,11 +58,30 @@ export class InventoryScene extends Phaser.Scene {
 
   init(data: InventorySceneData): void {
     this.player = data.player;
+    this.onDrop = data.onDrop;
   }
 
   create(): void {
     session.modalOpen = true;
     this.cursor = 0;
+    this.carrying = null;
+    // Перетаскивание начинается после сдвига на 4 px — обычный клик остаётся кликом.
+    this.input.dragDistanceThreshold = 4;
+    this.input.on(
+      Phaser.Input.Events.DROP,
+      (
+        _p: Phaser.Input.Pointer,
+        _obj: Phaser.GameObjects.GameObject,
+        zone: Phaser.GameObjects.Zone,
+      ) => {
+        const to = zone.getData('slot') as number;
+        if (this.carrying !== null && to < session.inventory.size) this.placeCarried(to);
+        this.suppressClick = true;
+      },
+    );
+    this.input.on(Phaser.Input.Events.DRAG_END, () => {
+      this.carrying = null;
+    });
     // Почти непрозрачный фон: подсказки и HUD локации под ним не мешают читать.
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 0.94).setOrigin(0);
     // Сверху и снизу — сплошные полосы: там заголовок и подсказки локации.
@@ -103,9 +130,10 @@ export class InventoryScene extends Phaser.Scene {
     const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', { color: COLORS.textDim });
     bindDeviceText(this, hint, () =>
       input.activeDevice === 'gamepad'
-        ? 'A — надеть/использовать   X — в выбранный быстрый слот   Y — сменить слот   B — закрыть'
-        : `${input.label('confirm')} или клик — надеть/использовать   1–4 — в быстрый слот   ` +
-          `${input.label('inventory')} — закрыть`,
+        ? 'A надеть/исп.  X в быстрый слот  Y сменить слот  RB переложить  LB выбросить  B закрыть'
+        : `${input.label('confirm')}/клик надеть/исп.  1–4 в быстрый слот  ` +
+          `${input.label('itemMove')}/мышь переложить  ${input.label('itemDrop')} выбросить  ` +
+          `${input.label('inventory')} закрыть`,
     );
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -131,7 +159,38 @@ export class InventoryScene extends Phaser.Scene {
     if (direct !== -1) this.assignQuick(direct);
     if (input.justPressed('cycleQuick')) session.quick.cycle();
     if (input.justPressed('useQuick')) this.assignQuick(session.quick.selected);
+    if (input.justPressed('itemMove')) this.toggleCarry();
+    if (input.justPressed('itemDrop')) this.dropSelected();
     this.render();
+  }
+
+  /** Первое нажатие берёт стопку, второе кладёт её в слот под курсором. */
+  private toggleCarry(): void {
+    if (this.cursor >= session.inventory.size) return;
+    if (this.carrying === null) {
+      if (!session.inventory.slots[this.cursor]) return;
+      this.carrying = this.cursor;
+      this.setStatus('Куда переложить? Выберите слот и нажмите ещё раз');
+      return;
+    }
+    this.placeCarried(this.cursor);
+  }
+
+  private placeCarried(to: number): void {
+    if (this.carrying === null) return;
+    session.inventory.move(this.carrying, to);
+    this.carrying = null;
+    this.cursor = to;
+    this.setStatus('');
+  }
+
+  private dropSelected(): void {
+    if (this.cursor >= session.inventory.size) return;
+    const stack = session.inventory.takeAt(this.cursor);
+    if (!stack) return;
+    if (this.carrying === this.cursor) this.carrying = null;
+    this.onDrop(stack);
+    this.setStatus(`Выброшено: ${item(stack.id).name}${stack.count > 1 ? ` ×${stack.count}` : ''}`);
   }
 
   private close(): void {
@@ -142,11 +201,20 @@ export class InventoryScene extends Phaser.Scene {
   }
 
   private interactive(x: number, y: number, size: number, slot: number): void {
+    const isCell = slot < session.inventory.size;
     this.add
       .zone(x, y, size, size)
       .setOrigin(0)
-      .setInteractive({ useHandCursor: true })
+      .setData('slot', slot)
+      .setInteractive({ useHandCursor: true, draggable: isCell, dropZone: isCell })
+      .on(Phaser.Input.Events.GAMEOBJECT_DRAG_START, () => {
+        if (session.inventory.slots[slot]) this.carrying = slot;
+      })
       .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
+        if (this.suppressClick) {
+          this.suppressClick = false;
+          return;
+        }
         // Первый клик выбирает, повторный — надевает/использует.
         if (this.cursor === slot) this.activate();
         else this.cursor = slot;
@@ -195,6 +263,9 @@ export class InventoryScene extends Phaser.Scene {
           this.player.useItem(stack.id) ? `Используется: ${def.name}` : 'Сейчас нельзя',
         );
         return;
+      case 'lore':
+        this.setStatus('Памятная вещь. Кому-то она была дорога');
+        return;
       case 'resource':
         this.setStatus('Ресурсы нужны для крафта дома');
         return;
@@ -229,7 +300,7 @@ export class InventoryScene extends Phaser.Scene {
 
     inventory.slots.forEach((stack, i) => {
       const { x, y } = cellPos(i);
-      this.drawCell(x, y, CELL, stack?.id ?? null, i === this.cursor);
+      this.drawCell(x, y, CELL, stack?.id ?? null, i === this.cursor, i === this.carrying);
       this.cellGlyphs[i]?.setText(stack ? item(stack.id).glyph : '');
       this.cellCounts[i]?.setText(stack && stack.count > 1 ? String(stack.count) : '');
     });

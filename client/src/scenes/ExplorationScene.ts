@@ -1,19 +1,28 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
-import { DEBUG } from '../config.ts';
+import { COLORS, DEBUG } from '../config.ts';
+import { Chest } from '../entities/Chest.ts';
+import type { Interactable } from '../entities/Interactable.ts';
+import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
 import { Player } from '../entities/Player.ts';
 import { Projectile } from '../entities/Projectile.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { input } from '../input/index.ts';
+import type { Stack } from '../items/Inventory.ts';
+import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { session } from '../state/session.ts';
 import { QuickBar } from '../ui/QuickBar.ts';
 import { StatBars } from '../ui/StatBars.ts';
+import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
+
+/** На каком расстоянии можно взаимодействовать с сундуком или лутом, px. */
+const INTERACT_RADIUS = 20;
 
 /** Сцена, по которой игрок ходит: карта из Tiled, коллизии, камера, выходы, бой. Общая база для Дома и Локаций. */
 export abstract class ExplorationScene extends Phaser.Scene {
@@ -25,6 +34,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private projectiles: Projectile[] = [];
   private bars!: StatBars;
   private quickBar!: QuickBar;
+  private interactables: Interactable[] = [];
+  private prompt!: Phaser.GameObjects.Text;
 
   /** Ключ Tiled-карты для этой сцены. */
   protected abstract mapKey(): string;
@@ -40,16 +51,20 @@ export abstract class ExplorationScene extends Phaser.Scene {
       (p) => new SparringDummy(this, p.x, p.y, this.player),
     );
     this.mobs = this.spawnMobs();
-    const obstacles = [...dummies, ...this.sparrings];
+    const chests = this.spawnChests();
+    this.interactables = [...chests];
+    const obstacles = [...dummies, ...this.sparrings, ...chests];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
     this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
     this.bars = new StatBars(this);
     this.quickBar = new QuickBar(this);
-    // Сцена уходит (смерть, выход) — окно инвентаря закрывается вместе с ней.
+    this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
+    // Сцена уходит (смерть, выход) — окна закрываются вместе с ней.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SceneKey.Inventory);
+      this.scene.stop(SceneKey.Loot);
       session.modalOpen = false;
     });
 
@@ -68,8 +83,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (!session.modalOpen && input.justPressed('inventory')) {
       input.consume('inventory');
       session.modalOpen = true;
-      this.scene.launch(SceneKey.Inventory, { player: this.player });
+      this.scene.launch(SceneKey.Inventory, {
+        player: this.player,
+        onDrop: (stack: Stack) => this.dropFromInventory(stack),
+      });
     }
+    this.updateInteraction();
 
     // Временно: при смерти — домой с полным HP. Труп и потеря инвентаря — T-205.
     if (this.player.health.dead) {
@@ -95,6 +114,65 @@ export abstract class ExplorationScene extends Phaser.Scene {
     }
   }
 
+  /** Подсказка у ближайшего сундука/кучки и открытие окна лута. */
+  private updateInteraction(): void {
+    this.interactables = this.interactables.filter((i) => !(i instanceof LootPile && i.destroyed));
+    const target = session.modalOpen ? null : this.nearestInteractable();
+    const prompt = target?.prompt();
+    if (!target || !prompt) {
+      this.prompt.setVisible(false);
+      return;
+    }
+    this.prompt
+      .setVisible(true)
+      .setPosition(target.x, target.y - 14)
+      .setText(`${input.label('interact')} — ${prompt}`);
+    if (input.justPressed('interact')) {
+      // E — и «взаимодействие», и «взять всё»: окно не должно в том же кадре забрать всё.
+      input.consume('interact', 'takeAll');
+      session.modalOpen = true;
+      this.scene.launch(SceneKey.Loot, { source: target });
+    }
+  }
+
+  private nearestInteractable(): Interactable | null {
+    let best: Interactable | null = null;
+    let bestDist = INTERACT_RADIUS;
+    for (const i of this.interactables) {
+      if (!i.prompt()) continue;
+      const d = Math.hypot(i.x - this.player.x, i.y - this.player.y);
+      if (d <= bestDist) {
+        best = i;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  private spawnChests(): Chest[] {
+    return this.world.chests.map(({ pos, table }) => {
+      if (!isLootTableId(table))
+        throw new Error(`Unknown loot table "${table}" on map "${this.mapKey()}"`);
+      return new Chest(this, pos.x, pos.y, table);
+    });
+  }
+
+  private spawnPile(x: number, y: number, stacks: Stack[], name?: string): void {
+    if (stacks.length === 0) return;
+    this.interactables.push(new LootPile(this, x, y, stacks, name));
+  }
+
+  /** Выброшенное из инвентаря ложится на землю перед игроком. */
+  private dropFromInventory(stack: Stack): void {
+    const { facing } = this.player;
+    this.spawnPile(
+      this.player.x + facing.x * 10,
+      this.player.y + facing.y * 10,
+      [stack],
+      'Выброшено',
+    );
+  }
+
   private spawnMobs(): Mob[] {
     const { walls, nav } = this.world;
     const ctx: MobContext = {
@@ -106,6 +184,14 @@ export abstract class ExplorationScene extends Phaser.Scene {
         const blocks = (x: number, y: number) =>
           Boolean(walls.getTileAtWorldXY(x, y)?.properties?.opaque);
         this.projectiles.push(new Projectile(this, spec, this.player, blocks));
+      },
+      dropLoot: (mob) => {
+        this.spawnPile(
+          mob.x,
+          mob.y,
+          rollLoot(LOOT_TABLES[mob.cfg.loot]),
+          `Добыча: ${mob.cfg.name}`,
+        );
       },
       alertAllies: (source, radius, at) => {
         for (const mob of this.mobs) {

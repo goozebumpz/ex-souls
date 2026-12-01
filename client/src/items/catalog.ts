@@ -23,7 +23,9 @@ export type ItemDef =
   | (ItemBase & { kind: 'weapon'; damage: number })
   | (ItemBase & { kind: 'armor' /** Доля снижаемого урона 0…1. */; reduction: number })
   | (ItemBase & { kind: 'consumable'; effect: ConsumableEffect; useMs: number })
-  | (ItemBase & { kind: 'resource' });
+  | (ItemBase & { kind: 'resource' })
+  /** Лорный предмет: ничего не делает, рассказывает историю (PRD §11). */
+  | (ItemBase & { kind: 'lore' });
 
 /**
  * Предметы MVP. Позже — схема в shared/ (T-004) и конфиг с сервера (T-604).
@@ -91,6 +93,23 @@ export const ITEMS = {
     stack: MAX_STACK,
     color: 0x6a6a7a,
     glyph: 'Ж',
+  },
+  cloth: {
+    kind: 'resource',
+    name: 'Ткань',
+    description: 'Обрывки рубах и занавесок. Чистые — редкость.',
+    stack: MAX_STACK,
+    color: 0xa08a7a,
+    glyph: 'Тк',
+  },
+  shepherd_bell: {
+    kind: 'lore',
+    name: 'Колокольчик пастуха',
+    description:
+      'Язычок обмотан тряпкой, чтобы не звенел. Кто-то очень не хотел, чтобы его услышали.',
+    stack: 1,
+    color: 0xc0a050,
+    glyph: 'Кл',
   },
   herb: {
     kind: 'resource',

@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 15,
+ "nextobjectid": 20,
  "layers": [
   {
    "id": 1,
@@ -4320,6 +4320,101 @@
        "name": "type",
        "type": "string",
        "value": "bellringer"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "chest",
+     "type": "",
+     "point": true,
+     "x": 88,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "table",
+       "type": "string",
+       "value": "chest_village"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "chest",
+     "type": "",
+     "point": true,
+     "x": 488,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "table",
+       "type": "string",
+       "value": "chest_village"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "chest",
+     "type": "",
+     "point": true,
+     "x": 840,
+     "y": 488,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "table",
+       "type": "string",
+       "value": "chest_village"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "chest",
+     "type": "",
+     "point": true,
+     "x": 280,
+     "y": 408,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "table",
+       "type": "string",
+       "value": "chest_village_rare"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "chest",
+     "type": "",
+     "point": true,
+     "x": 104,
+     "y": 232,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "table",
+       "type": "string",
+       "value": "chest_village"
       }
      ]
     }

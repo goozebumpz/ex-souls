@@ -17,6 +17,9 @@ export const ACTIONS = [
   'quick4',
   'useQuick',
   'cycleQuick',
+  'takeAll',
+  'itemMove',
+  'itemDrop',
   'confirm',
   'back',
 ] as const;
@@ -43,6 +46,9 @@ export const REMAPPABLE_ACTIONS: readonly Action[] = [
   'quick4',
   'useQuick',
   'cycleQuick',
+  'takeAll',
+  'itemMove',
+  'itemDrop',
   'pause',
 ];
 
@@ -64,6 +70,9 @@ export const ACTION_NAMES: Record<Action, string> = {
   quick4: 'Быстрый слот 4',
   useQuick: 'Использовать выбранный',
   cycleQuick: 'Следующий быстрый слот',
+  takeAll: 'Лут: взять всё',
+  itemMove: 'Инвентарь: переложить',
+  itemDrop: 'Инвентарь: выбросить',
   confirm: 'Подтвердить',
   back: 'Назад',
 };

@@ -19,6 +19,8 @@ export function itemStats(def: ItemDef): string {
       break;
     case 'resource':
       return 'Ресурс · для крафта дома';
+    case 'lore':
+      return 'Памятная вещь';
   }
   return '';
 }

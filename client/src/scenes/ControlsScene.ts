@@ -11,7 +11,7 @@ const COL_KEYBOARD = 250;
 const COL_GAMEPAD = 380;
 const ROW_TOP = 44;
 /** Плотные строки: все действия помещаются на экран 270 px. */
-const ROW_STEP = 11;
+const ROW_STEP = 10;
 
 interface Row {
   action: Action | 'reset';

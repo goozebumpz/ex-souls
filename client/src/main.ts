@@ -7,6 +7,7 @@ import { ControlsScene } from './scenes/ControlsScene.ts';
 import { HomeScene } from './scenes/HomeScene.ts';
 import { InventoryScene } from './scenes/InventoryScene.ts';
 import { LocationScene } from './scenes/LocationScene.ts';
+import { LootScene } from './scenes/LootScene.ts';
 import { MainMenuScene } from './scenes/MainMenuScene.ts';
 
 const game = new Phaser.Game({
@@ -28,7 +29,15 @@ const game = new Phaser.Game({
   },
   // Клавиатуру обрабатывает наш InputController; Phaser оставляем только указатель (клики по меню).
   input: { keyboard: false },
-  scene: [BootScene, MainMenuScene, ControlsScene, HomeScene, LocationScene, InventoryScene],
+  scene: [
+    BootScene,
+    MainMenuScene,
+    ControlsScene,
+    HomeScene,
+    LocationScene,
+    InventoryScene,
+    LootScene,
+  ],
 });
 
 const surface = document.getElementById('app');
