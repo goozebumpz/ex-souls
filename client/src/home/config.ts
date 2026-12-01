@@ -53,6 +53,9 @@ export function isResourceKind(value: string): value is ResourceKind {
   return value in RESOURCE_NODES;
 }
 
+/** Слотов в сейфе на старте (PRD §7.1); больше — улучшениями дома (T-302). */
+export const SAFE_SLOTS = 40;
+
 /** Суточный лимит добычи на участке (PRD §7.2, §13). */
 export const DAILY_HARVESTS = 12;
 /** Час суточного сброса по UTC; при переходе на серверное время (T-602) — по нему. */

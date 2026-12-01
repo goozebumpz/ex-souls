@@ -46,6 +46,8 @@ export interface World {
   chests: ChestSpawn[];
   /** Узлы ресурсов (на участке дома). */
   nodes: NodeSpawn[];
+  /** Сейф (на участке дома). */
+  safes: Phaser.Math.Vector2[];
   /** Сетка проходимости для поиска пути мобов. */
   nav: NavGrid;
 }
@@ -58,7 +60,7 @@ export interface World {
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
  *   точки `dummy` (тренировочный манекен), `sparring` (манекен, который бьёт в ответ),
  *   `mob` со строковым свойством `type`, `chest` со строковым свойством `table`,
- *   `node` со строковым свойством `resource`.
+ *   `node` со строковым свойством `resource`, точка `safe`.
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -104,6 +106,7 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     exits,
     dummies: points('dummy'),
     sparrings: points('sparring'),
+    safes: points('safe'),
     mobs: objects
       .filter((o) => o.name === 'mob')
       .map((o) => ({

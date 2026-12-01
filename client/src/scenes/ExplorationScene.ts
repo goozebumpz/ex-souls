@@ -11,6 +11,7 @@ import { Mob, type MobContext } from '../entities/Mob.ts';
 import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
 import { Projectile } from '../entities/Projectile.ts';
 import { ResourceNodeView } from '../entities/ResourceNodeView.ts';
+import { SafeView } from '../entities/SafeView.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { isResourceKind } from '../home/config.ts';
@@ -49,6 +50,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private insideExit: Exit | null = null;
   private chests: Chest[] = [];
   private nodes: ResourceNodeView[] = [];
+  /** Цели-действия для «Взаимодействия»: узлы ресурсов, сейф. */
+  private actionables: Actionable[] = [];
   /** Таблички у выходов из дома (обновляются: условия входа зависят от трупа и инвентаря). */
   private exitSigns: { exit: Exit; text: Phaser.GameObjects.Text }[] = [];
   /** Игрок погиб, идёт экран смерти. */
@@ -89,9 +92,13 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.chests = chests;
     this.interactables = [...chests];
     this.nodes = this.spawnNodes();
+    const safes = this.world.safes.map(
+      (p) => new SafeView(this, p.x, p.y, () => this.openStorage()),
+    );
+    this.actionables = [...this.nodes, ...safes];
     this.spawnCorpse();
     this.dying = false;
-    const obstacles = [...dummies, ...this.sparrings, ...chests, ...this.nodes];
+    const obstacles = [...dummies, ...this.sparrings, ...chests, ...this.nodes, ...safes];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
@@ -109,7 +116,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SceneKey.Inventory);
       this.scene.stop(SceneKey.Loot);
+      this.scene.stop(SceneKey.Storage);
       session.modalOpen = false;
+      // Смена сцены (выход, смерть) — сохраняемся.
+      session.persist();
     });
 
     this.cameras.main.startFollow(this.player, true, 0.15, 0.15);
@@ -323,13 +333,18 @@ export abstract class ExplorationScene extends Phaser.Scene {
         return text ? { x: loot.x, y: loot.y, text, actionable: true, loot } : null;
       });
     }
-    for (const action of this.nodes) {
+    for (const action of this.actionables) {
       consider(action.x, action.y, () => {
         const p = action.actionPrompt();
         return p ? { x: action.x, y: action.y, ...p, action } : null;
       });
     }
     return best;
+  }
+
+  private openStorage(): void {
+    session.modalOpen = true;
+    this.scene.launch(SceneKey.Storage);
   }
 
   /** Узлы ресурсов (участок дома). Добыча — действие игрока с кольцом прогресса. */

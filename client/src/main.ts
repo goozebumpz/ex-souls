@@ -9,6 +9,8 @@ import { InventoryScene } from './scenes/InventoryScene.ts';
 import { LocationScene } from './scenes/LocationScene.ts';
 import { LootScene } from './scenes/LootScene.ts';
 import { MainMenuScene } from './scenes/MainMenuScene.ts';
+import { StorageScene } from './scenes/StorageScene.ts';
+import { session } from './state/session.ts';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -37,13 +39,30 @@ const game = new Phaser.Game({
     LocationScene,
     InventoryScene,
     LootScene,
+    StorageScene,
   ],
 });
 
 const surface = document.getElementById('app');
 if (surface) input.attach(surface);
+// Уход со страницы (перезагрузка, закрытие, сворачивание вкладки) — сохраняемся.
+window.addEventListener('pagehide', () => session.persist());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') session.persist();
+});
 // Ввод опрашивается раз в кадр до update() сцен.
 game.events.on(Phaser.Core.Events.PRE_STEP, () => input.update());
 
-// Отладка из консоли браузера: window.game.
-if (DEBUG) Object.assign(window, { game });
+// Отладка из консоли браузера (?debug): window.game, window.session, window.resetSave().
+if (DEBUG) {
+  Object.assign(window, {
+    game,
+    session,
+    /** Новая игра: удалить сейв и перезагрузить, не записывая текущее состояние при уходе. */
+    resetSave: () => {
+      session.persist = () => {};
+      window.localStorage.removeItem('ex-souls.save.v1');
+      window.location.reload();
+    },
+  });
+}

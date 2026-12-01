@@ -27,6 +27,8 @@ export const COLORS = {
   heal: '#7fc06a',
   useRing: 0x7fc06a,
   chest: 0x8a5a2a,
+  safe: 0x4a4a52,
+  safeBand: 0x8a8a92,
   chestLid: 0xd9a441,
   chestOpened: 0x5a3a1a,
   chestEmpty: 0x3a2a1a,

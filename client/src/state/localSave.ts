@@ -1,14 +1,31 @@
+import type { CorpseState, LocationSnapshot } from '../death/corpse.ts';
 import type { EnergySave } from '../energy/Energy.ts';
 import type { HomeSave } from '../home/HomeState.ts';
+import { type ItemId, isItemId, item } from '../items/catalog.ts';
+import type { Stack } from '../items/Inventory.ts';
+
+/** Игрок: инвентарь вылазки, экипировка, быстрые слоты, останки. */
+export interface PlayerSave {
+  inventory: (Stack | null)[];
+  weapon: ItemId | null;
+  armor: ItemId | null;
+  quick: (ItemId | null)[];
+  quickSelected: number;
+  corpse: CorpseState | null;
+}
 
 /**
  * Временное локальное сохранение (localStorage) до серверных сейвов (T-603).
- * Хранилище может быть недоступно или содержать мусор — тогда игра стартует с нуля.
+ * Хранилище может быть недоступно или содержать мусор — тогда битые части игнорируются.
  */
 export interface LocalSave {
   version: 1;
   energy?: EnergySave;
   home?: HomeSave;
+  /** Слоты сейфа (null — пустой). */
+  safe?: (Stack | null)[];
+  /** Нет — новая игра: выдаётся стартовый набор. */
+  player?: PlayerSave;
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -33,6 +50,8 @@ export function loadLocalSave(): LocalSave | null {
       version: 1,
       energy: validEnergy ? energy : undefined,
       home: validHome ? home : undefined,
+      safe: Array.isArray(data.safe) ? data.safe.map(validSlot) : undefined,
+      player: validPlayer(data.player),
     };
   } catch {
     return null;
@@ -43,6 +62,57 @@ export function writeLocalSave(save: LocalSave): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
-    // Не сохранилось — прогресс энергии потеряется при перезагрузке, игра продолжает работать.
+    // Не сохранилось — прогресс потеряется при перезагрузке, игра продолжает работать.
   }
+}
+
+/** Битый слот превращается в пустой, а не ломает загрузку. */
+function validSlot(slot: unknown): Stack | null {
+  if (typeof slot !== 'object' || slot === null) return null;
+  const { id, count } = slot as { id?: unknown; count?: unknown };
+  if (typeof id !== 'string' || !isItemId(id)) return null;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) return null;
+  return { id, count };
+}
+
+function validItem(value: unknown, kind?: 'weapon' | 'armor'): ItemId | null {
+  if (typeof value !== 'string' || !isItemId(value)) return null;
+  return !kind || item(value).kind === kind ? value : null;
+}
+
+function validCorpse(value: unknown): CorpseState | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const c = value as Partial<CorpseState>;
+  if (typeof c.locationId !== 'string' || typeof c.x !== 'number' || typeof c.y !== 'number') {
+    return null;
+  }
+  const stacks = Array.isArray(c.stacks)
+    ? c.stacks.map(validSlot).filter((s): s is Stack => s !== null)
+    : [];
+  if (stacks.length === 0) return null;
+  const snap = c.snapshot as Partial<LocationSnapshot> | undefined;
+  const snapshot: LocationSnapshot = {
+    chests: Array.isArray(snap?.chests)
+      ? snap.chests.map((ch) =>
+          Array.isArray(ch) ? ch.map(validSlot).filter((s): s is Stack => s !== null) : null,
+        )
+      : [],
+    deadMobs: Array.isArray(snap?.deadMobs)
+      ? snap.deadMobs.filter((i): i is number => Number.isInteger(i))
+      : [],
+  };
+  return { locationId: c.locationId, x: c.x, y: c.y, stacks, snapshot };
+}
+
+function validPlayer(value: unknown): PlayerSave | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const p = value as Partial<PlayerSave>;
+  return {
+    inventory: Array.isArray(p.inventory) ? p.inventory.map(validSlot) : [],
+    weapon: validItem(p.weapon, 'weapon'),
+    armor: validItem(p.armor, 'armor'),
+    quick: Array.isArray(p.quick) ? p.quick.map((q) => validItem(q)) : [],
+    quickSelected: Number.isInteger(p.quickSelected) ? (p.quickSelected as number) : 0,
+    corpse: validCorpse(p.corpse),
+  };
 }
