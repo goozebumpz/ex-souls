@@ -10,6 +10,7 @@ import { type LocationSceneData, SceneKey } from './keys.ts';
 /** Локация вылазки. Движок локаций из конфига — T-501. */
 export class LocationScene extends ExplorationScene {
   private locationId = '';
+  private corpseRun = false;
 
   constructor() {
     super(SceneKey.Location);
@@ -17,6 +18,11 @@ export class LocationScene extends ExplorationScene {
 
   init(data: LocationSceneData): void {
     this.locationId = data.locationId;
+    this.corpseRun = data.corpseRun ?? false;
+  }
+
+  protected isCorpseRun(): boolean {
+    return this.corpseRun;
   }
 
   protected hudMode(): HudMode {

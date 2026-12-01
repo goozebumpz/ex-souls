@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
-import { dropInventoryOnDeath } from './corpse.ts';
+import { dropInventoryOnDeath, entryTerms } from './corpse.ts';
 
 describe('dropInventoryOnDeath', () => {
   it('весь инвентарь вылазки уходит в труп, инвентарь пустеет', () => {
@@ -18,6 +18,7 @@ describe('dropInventoryOnDeath', () => {
         { id: 'wood', count: 20 },
         { id: 'wood', count: 5 },
       ],
+      snapshot: { chests: [], deadMobs: [] },
     });
     expect(inv.usedSlots).toBe(0);
   });
@@ -41,5 +42,35 @@ describe('dropInventoryOnDeath', () => {
     const corpse = dropInventoryOnDeath(inv, 'village', 0, 0);
     inv.add('herb', 5);
     expect(corpse?.stacks).toEqual([{ id: 'herb', count: 2 }]);
+  });
+});
+
+describe('entryTerms', () => {
+  const corpse = {
+    locationId: 'village',
+    x: 0,
+    y: 0,
+    stacks: [{ id: 'herb' as const, count: 1 }],
+    snapshot: { chests: [], deadMobs: [] },
+  };
+
+  it('без трупа — обычный вход за энергию', () => {
+    expect(entryTerms('village', 15, null, true)).toEqual({ kind: 'paid', cost: 15 });
+  });
+
+  it('в локацию с трупом и с пустым инвентарём — бесплатно', () => {
+    expect(entryTerms('village', 15, corpse, true)).toEqual({ kind: 'corpseRun' });
+  });
+
+  it('с вещами в инвентаре — только за энергию', () => {
+    expect(entryTerms('village', 15, corpse, false)).toEqual({ kind: 'paidWithItems', cost: 15 });
+  });
+
+  it('бесплатно — только в локацию смерти', () => {
+    expect(entryTerms('swamp', 30, corpse, true)).toEqual({ kind: 'paid', cost: 30 });
+  });
+
+  it('после подбора трупа бесплатный вход закрыт', () => {
+    expect(entryTerms('village', 15, null, true).kind).toBe('paid');
   });
 });

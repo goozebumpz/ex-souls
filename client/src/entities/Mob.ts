@@ -43,6 +43,8 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
   readonly cfg: MobConfig;
   readonly brain: MobBrain;
   readonly health: Health;
+  /** Номер точки появления на карте — для снимка локации при смерти игрока. */
+  readonly spawnIndex: number;
   private readonly ctx: MobContext;
   private readonly follower: PathFollower;
   private readonly fx: Phaser.GameObjects.Graphics;
@@ -52,9 +54,17 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
   /** Рывок уже попал (или ещё не начинался). */
   private lungeSpent = true;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, cfg: MobConfig, ctx: MobContext) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    cfg: MobConfig,
+    ctx: MobContext,
+    spawnIndex: number,
+  ) {
     super(scene, x, y, 'block');
     this.cfg = cfg;
+    this.spawnIndex = spawnIndex;
     this.ctx = ctx;
     this.follower = new PathFollower(ctx.nav, cfg.size / 2);
     this.brain = new MobBrain(cfg, { x, y }, Math.random, (from, to) =>

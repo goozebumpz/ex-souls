@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
-import { dropInventoryOnDeath } from '../death/corpse.ts';
+import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../death/corpse.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
 import type { Interactable } from '../entities/Interactable.ts';
@@ -43,6 +43,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
+  private chests: Chest[] = [];
+  /** Таблички у выходов из дома (обновляются: условия входа зависят от трупа и инвентаря). */
+  private exitSigns: { exit: Exit; text: Phaser.GameObjects.Text }[] = [];
   /** Игрок погиб, идёт экран смерти. */
   private dying = false;
   /** Эта смерть заменила непобранные останки. */
@@ -54,6 +57,17 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   /** Какие шкалы показывать: дома — энергию, в вылазке — заражение. */
   protected abstract hudMode(): HudMode;
+
+  /** Забег за вещами: зачищенное до смерти не возрождается. */
+  protected isCorpseRun(): boolean {
+    return false;
+  }
+
+  /** Снимок локации с трупом, если это забег за вещами в неё. */
+  private runSnapshot(): LocationSnapshot | null {
+    const corpse = session.corpse;
+    return this.isCorpseRun() && corpse?.locationId === this.mapKey() ? corpse.snapshot : null;
+  }
 
   create(): void {
     fadeIn(this);
@@ -67,6 +81,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
     this.mobs = this.spawnMobs();
     const chests = this.spawnChests();
+    this.chests = chests;
     this.interactables = [...chests];
     this.spawnCorpse();
     this.dying = false;
@@ -79,7 +94,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.setupInfection();
     this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
     this.insideExit = null;
+    this.exitSigns = [];
     this.labelExits();
+    if (this.runSnapshot()) {
+      this.hud.toast('Забег за вещами: вход бесплатный. Зачищенное до смерти не вернулось.', 3500);
+    }
     // Сцена уходит (смерть, выход) — окна закрываются вместе с ней.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SceneKey.Inventory);
@@ -108,6 +127,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       });
     }
     this.updateInteraction();
+    this.updateExitSigns();
 
     if (this.player.health.dead) {
       if (!this.dying) this.die();
@@ -153,11 +173,21 @@ export abstract class ExplorationScene extends Phaser.Scene {
         this.mapKey(),
         this.player.x,
         this.player.y,
+        this.snapshotLocation(),
       );
       // Правило второй смерти: прежние останки (если были) теряются.
       this.lostOldCorpse = previous !== null;
     }
     this.showDeathScreen(inSortie);
+  }
+
+  /** Что зачищено к моменту смерти: открытые сундуки и убитые мобы (PRD §4). */
+  private snapshotLocation(): LocationSnapshot {
+    const alive = new Set(this.mobs.filter((m) => m.isAlive()).map((m) => m.spawnIndex));
+    return {
+      chests: this.chests.map((c) => c.snapshot()),
+      deadMobs: this.world.mobs.map((_, i) => i).filter((i) => !alive.has(i)),
+    };
   }
 
   private showDeathScreen(itemsLeft: boolean): void {
@@ -272,10 +302,14 @@ export abstract class ExplorationScene extends Phaser.Scene {
   }
 
   private spawnChests(): Chest[] {
-    return this.world.chests.map(({ pos, table }) => {
+    const snapshot = this.runSnapshot();
+    return this.world.chests.map(({ pos, table }, i) => {
       if (!isLootTableId(table))
         throw new Error(`Unknown loot table "${table}" on map "${this.mapKey()}"`);
-      return new Chest(this, pos.x, pos.y, table);
+      const chest = new Chest(this, pos.x, pos.y, table);
+      // Забег за вещами: сундук в том же состоянии, что при смерти.
+      if (snapshot) chest.restore(snapshot.chests[i] ?? null);
+      return chest;
     });
   }
 
@@ -322,9 +356,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
         }
       },
     };
-    return this.world.mobs.map(({ pos, type }) => {
+    // Забег за вещами: убитые до смерти мобы не возрождаются.
+    const dead = new Set(this.runSnapshot()?.deadMobs ?? []);
+    return this.world.mobs.flatMap(({ pos, type }, i) => {
       if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
-      return new Mob(this, pos.x, pos.y, MOB_TYPES[type], ctx);
+      return dead.has(i) ? [] : [new Mob(this, pos.x, pos.y, MOB_TYPES[type], ctx, i)];
     });
   }
 
@@ -335,12 +371,25 @@ export abstract class ExplorationScene extends Phaser.Scene {
       return;
     }
     const info = locationInfo(exit.target);
-    // Энергия тратится на выход из дома в вылазку.
-    if (info && this.hudMode() === 'home' && !session.spendEnergy(info.energyCost)) {
-      this.hud.toast(notEnoughEnergyText(info.energyCost, session.energy.current(clock.now())));
+    if (!info || this.hudMode() !== 'home') {
+      fadeToScene(this, SceneKey.Location, { locationId: exit.target });
+      return;
+    }
+    // Из дома: бесплатно — забег за вещами, иначе — за энергию.
+    const terms = this.entryTermsFor(exit.target, info.energyCost);
+    if (terms.kind === 'corpseRun') {
+      fadeToScene(this, SceneKey.Location, { locationId: exit.target, corpseRun: true });
+      return;
+    }
+    if (!session.spendEnergy(terms.cost)) {
+      this.hud.toast(notEnoughEnergyText(terms.cost, session.energy.current(clock.now())));
       return;
     }
     fadeToScene(this, SceneKey.Location, { locationId: exit.target });
+  }
+
+  private entryTermsFor(locationId: string, cost: number) {
+    return entryTerms(locationId, cost, session.corpse, session.inventory.usedSlots === 0);
   }
 
   /** Табличка у выхода из дома: куда ведёт и сколько стоит. */
@@ -350,11 +399,31 @@ export abstract class ExplorationScene extends Phaser.Scene {
       const info = locationInfo(exit.target);
       if (!info) continue;
       const { centerX, centerY } = exit.area;
-      addText(this, centerX - 12, centerY, `${info.name} · энергия ${info.energyCost}`, {
+      const text = addText(this, centerX - 12, centerY, '', {
         originX: 1,
         color: COLORS.accent,
         hud: false,
-      }).setDepth(5);
+      })
+        .setAlign('right')
+        .setDepth(5);
+      this.exitSigns.push({ exit, text });
+    }
+    this.updateExitSigns();
+  }
+
+  /** Условия входа показываются до входа (PRD §4): забег за вещами бесплатный, с вещами — нет. */
+  private updateExitSigns(): void {
+    for (const { exit, text } of this.exitSigns) {
+      const info = locationInfo(exit.target);
+      if (!info) continue;
+      const terms = this.entryTermsFor(exit.target, info.energyCost);
+      const line =
+        terms.kind === 'corpseRun'
+          ? 'забег за вещами: бесплатно'
+          : terms.kind === 'paidWithItems'
+            ? `энергия ${terms.cost}\nза вещами бесплатно — с пустым инвентарём`
+            : `энергия ${terms.cost}`;
+      text.setText(`${info.name} · ${line}`);
     }
   }
 }

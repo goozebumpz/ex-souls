@@ -13,4 +13,6 @@ export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];
 /** Данные, с которыми запускается сцена локации. */
 export interface LocationSceneData {
   locationId: string;
+  /** Забег за вещами (PRD §4): вход бесплатный, зачищенное не возрождается. */
+  corpseRun?: boolean;
 }
