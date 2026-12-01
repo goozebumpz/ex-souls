@@ -1,3 +1,5 @@
+import type { BuffKind } from '../food/FoodBuff.ts';
+
 /** Максимум в одной стопке инвентаря вылазки (PRD §10). */
 export const MAX_STACK = 20;
 
@@ -6,7 +8,9 @@ export type ConsumableEffect =
   /** Снижает заражение (T-203/T-204). */
   | { kind: 'cureInfection'; amount: number }
   /** Восстанавливает ману (T-401). */
-  | { kind: 'restoreMana'; amount: number };
+  | { kind: 'restoreMana'; amount: number }
+  /** Еда с кухни (T-306): энергия и, возможно, баф на время. */
+  | { kind: 'food'; energy: number; buff?: { kind: BuffKind; durationMs: number } };
 
 interface ItemBase {
   name: string;
@@ -106,6 +110,36 @@ export const ITEMS = {
     effect: { kind: 'cureInfection', amount: 40 },
     useMs: 700,
   },
+  baked_turnip: {
+    kind: 'consumable',
+    name: 'Печёная репа',
+    description: 'Из золы очага, с угольной коркой. Сил прибавляет, больше ничего.',
+    stack: 10,
+    color: 0xb07a50,
+    glyph: 'ПР',
+    effect: { kind: 'food', energy: 15 },
+    useMs: 1200,
+  },
+  turnip_stew: {
+    kind: 'consumable',
+    name: 'Похлёбка из репы',
+    description: 'Горячая, с горькой травой. После неё Тлен цепляется к телу не так охотно.',
+    stack: 10,
+    color: 0x9a8a50,
+    glyph: 'Пх',
+    effect: { kind: 'food', energy: 25, buff: { kind: 'sated', durationMs: 20 * 60_000 } },
+    useMs: 1200,
+  },
+  hearty_stew: {
+    kind: 'consumable',
+    name: 'Густое рагу',
+    description: 'Томилось в железном котле полдня. Ноги после него не устают.',
+    stack: 10,
+    color: 0x8a5a3a,
+    glyph: 'Рг',
+    effect: { kind: 'food', energy: 40, buff: { kind: 'vigor', durationMs: 20 * 60_000 } },
+    useMs: 1200,
+  },
   wood: {
     kind: 'resource',
     name: 'Дерево',
@@ -166,7 +200,7 @@ export const ITEMS = {
   turnip: {
     kind: 'resource',
     name: 'Репа',
-    description: 'С грядки у очага. Сырой не наешься — кухня сделает из неё еду.',
+    description: 'С грядки у очага. Сырой не наешься — на кухне из неё готовят еду.',
     stack: MAX_STACK,
     color: 0xc07ab0,
     glyph: 'Рп',

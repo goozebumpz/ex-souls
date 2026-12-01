@@ -95,3 +95,36 @@ export const FURNACE_RECIPES = {
     tier: 1,
   },
 } satisfies Record<string, Recipe>;
+
+/** Рецепты кухни (PRD §7.1, §3: еда даёт энергию +10…+40 и бафы). Дерево — топливо. */
+export const KITCHEN_RECIPES = {
+  baked_turnip: {
+    output: 'baked_turnip',
+    count: 1,
+    ingredients: [
+      { item: 'turnip', count: 2 },
+      { item: 'wood', count: 1 },
+    ],
+    tier: 1,
+  },
+  turnip_stew: {
+    output: 'turnip_stew',
+    count: 1,
+    ingredients: [
+      { item: 'turnip', count: 3 },
+      { item: 'herb', count: 1 },
+      { item: 'wood', count: 1 },
+    ],
+    tier: 1,
+  },
+  hearty_stew: {
+    output: 'hearty_stew',
+    count: 1,
+    ingredients: [
+      { item: 'turnip', count: 4 },
+      { item: 'herb', count: 2 },
+      { item: 'wood', count: 2 },
+    ],
+    tier: 2,
+  },
+} satisfies Record<string, Recipe>;

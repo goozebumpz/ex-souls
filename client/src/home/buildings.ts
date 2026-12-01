@@ -18,7 +18,7 @@ export interface BuildingConfig {
 }
 
 /**
- * Постройки дома (PRD §7.1–7.2) и их уровни. Кухня (T-306) и алтарь (T-308) добавятся сюда же. Цены — стартовые, позже из админки (T-704).
+ * Постройки дома (PRD §7.1–7.2) и их уровни. Алтарь (T-308) добавится сюда же. Цены — стартовые, позже из админки (T-704).
  */
 export const BUILDINGS = {
   safe: {
@@ -67,6 +67,28 @@ export const BUILDINGS = {
           { item: 'wood', count: 2 },
         ],
         effect: 'переплавка руды в слитки',
+      },
+    ],
+  },
+  kitchen: {
+    name: 'Кухня',
+    startBuilt: false,
+    levels: [
+      {
+        // PRD §7.1: кухня открывается камнем и деревом.
+        cost: [
+          { item: 'stone', count: 6 },
+          { item: 'wood', count: 6 },
+        ],
+        effect: 'еда: печёная репа, похлёбка',
+      },
+      {
+        cost: [
+          { item: 'stone', count: 10 },
+          { item: 'wood', count: 8 },
+          { item: 'iron_ingot', count: 2 },
+        ],
+        effect: 'рецепты ур. 2: Густое рагу',
       },
     ],
   },

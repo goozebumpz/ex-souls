@@ -1,4 +1,4 @@
-import { FURNACE_RECIPES, type Recipe, WORKBENCH_RECIPES } from './recipes.ts';
+import { FURNACE_RECIPES, KITCHEN_RECIPES, type Recipe, WORKBENCH_RECIPES } from './recipes.ts';
 
 export interface StationConfig {
   /** Заголовок окна. */
@@ -11,7 +11,7 @@ export interface StationConfig {
   accent: number;
 }
 
-/** Станки дома (PRD §7.1). Кухня (T-306) и алтарь (T-308) добавятся сюда же. */
+/** Станки дома (PRD §7.1). Алтарь (T-308) добавится сюда же. */
 export const STATIONS = {
   workbench: {
     title: 'Верстак',
@@ -26,6 +26,13 @@ export const STATIONS = {
     recipes: Object.values(FURNACE_RECIPES),
     color: 0x5a5048,
     accent: 0xd06a2a,
+  },
+  kitchen: {
+    title: 'Кухня',
+    label: 'кухня',
+    recipes: Object.values(KITCHEN_RECIPES),
+    color: 0x6a5040,
+    accent: 0xc0a060,
   },
 } satisfies Record<string, StationConfig>;
 

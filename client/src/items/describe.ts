@@ -1,3 +1,4 @@
+import { BUFFS } from '../food/FoodBuff.ts';
 import type { ItemDef } from './catalog.ts';
 
 /** Строка свойств предмета для интерфейса. */
@@ -15,6 +16,13 @@ export function itemStats(def: ItemDef): string {
           return `Расходник · −${def.effect.amount} заражения`;
         case 'restoreMana':
           return `Расходник · +${def.effect.amount} маны`;
+        case 'food': {
+          const { energy, buff } = def.effect;
+          const extra = buff
+            ? ` · ${BUFFS[buff.kind].name} ${Math.round(buff.durationMs / 60_000)} мин: ${BUFFS[buff.kind].effect}`
+            : '';
+          return `Еда · +${energy} энергии${extra}`;
+        }
       }
       break;
     case 'resource':

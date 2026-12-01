@@ -2,10 +2,12 @@ import Phaser from 'phaser';
 import { COMBAT } from '../combat/config.ts';
 import { type HitOutcome, PlayerCombat, type Swing } from '../combat/PlayerCombat.ts';
 import { COLORS, DEBUG, MAX_FRAME_MS, PLAYER_SPEED } from '../config.ts';
+import { BUFFS } from '../food/FoodBuff.ts';
 import type { Action } from '../input/index.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
+import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';
 import type { Vector } from './movement.ts';
 
@@ -153,6 +155,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   useItem(id: ItemId): boolean {
     const def = item(id);
     if (def.kind !== 'consumable' || session.inventory.count(id) === 0) return false;
+    const blocked = useBlockReason(id);
+    if (blocked) {
+      floatText(this.scene, this.x, this.y - 16, blocked, { color: COLORS.textDim });
+      return false;
+    }
     return this.combat.startUse(def.useMs, () => this.applyConsumable(id));
   }
 
@@ -181,6 +188,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       case 'restoreMana':
         floatText(this.scene, this.x, this.y - 12, 'маны нет', { color: COLORS.textDim });
         return;
+      case 'food': {
+        const now = clock.now();
+        const before = session.energy.current(now);
+        session.energy.add(effect.energy, now);
+        const gained = session.energy.current(now) - before;
+        if (effect.buff) session.foodBuff.apply(effect.buff.kind, effect.buff.durationMs, now);
+        const buffText = effect.buff ? ` · ${BUFFS[effect.buff.kind].name}` : '';
+        floatText(this.scene, this.x, this.y - 12, `+${gained} энергии${buffText}`, {
+          color: COLORS.accent,
+        });
+        session.persist();
+        return;
+      }
     }
   }
 
@@ -188,7 +208,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private applyInfection(dt: number): void {
     const { infection } = session;
     this.health.setMaxMultiplier(infection.maxHpMultiplier);
-    this.stamina.update(dt, infection.staminaRegenMultiplier);
+    this.stamina.update(
+      dt,
+      infection.staminaRegenMultiplier * session.foodBuff.staminaMultiplier(clock.now()),
+    );
     if (infection.damagePerSec > 0) this.health.damage((infection.damagePerSec * dt) / 1000);
   }
 
@@ -302,4 +325,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.fx.lineStyle(1, 0xff3030, 1).strokeCircle(c.x, c.y, c.radius);
     }
   }
+}
+
+/** Почему расходник сейчас бесполезен (null — можно). Еда без бафа при полной энергии не тратится. */
+export function useBlockReason(id: ItemId): string | null {
+  const def = item(id);
+  if (def.kind !== 'consumable' || def.effect.kind !== 'food' || def.effect.buff) return null;
+  const { energy } = session;
+  return energy.current(clock.now()) >= energy.max ? 'энергия полная' : null;
 }

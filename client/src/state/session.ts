@@ -1,5 +1,6 @@
 import type { CorpseState } from '../death/corpse.ts';
 import { Energy } from '../energy/Energy.ts';
+import { FoodBuff } from '../food/FoodBuff.ts';
 import { type BuildingKind, Buildings, SAFE_SLOTS_BY_LEVEL } from '../home/buildings.ts';
 import { Garden } from '../home/Garden.ts';
 import { HomeState } from '../home/HomeState.ts';
@@ -27,6 +28,8 @@ export class GameSession {
   readonly infection = new Infection();
   /** Энергия на вход в локации (PRD §3). Регенерация по реальному времени, в том числе офлайн. */
   readonly energy = new Energy(this.loaded?.energy ?? null, clock.now());
+  /** Баф от еды с кухни (T-306): действует по реальному времени. */
+  readonly foodBuff = new FoodBuff(this.loaded?.foodBuff);
   /** Постройки дома и их уровни (PRD §7.1–7.2). */
   readonly buildings = new Buildings(this.loaded?.buildings);
   /** Сейф дома: не теряется при смерти (PRD §7.1); размер — по уровню. */
@@ -78,6 +81,7 @@ export class GameSession {
       safe: copySlots(this.safe),
       buildings: this.buildings.toSave(),
       garden: this.garden.toSave(),
+      foodBuff: this.foodBuff.toSave(now),
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,

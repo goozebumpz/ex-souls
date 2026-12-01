@@ -49,11 +49,12 @@ export class StationView extends Phaser.GameObjects.Sprite implements Actionable
 
   actionPrompt(): ActionPrompt {
     if (session.buildings.built(this.building)) return { text: this.label, actionable: true };
-    const name = BUILDINGS[this.building].name.toLowerCase();
+    // «Кухня: построить — …»: имя в именительном, без склонения.
+    const { name } = BUILDINGS[this.building];
     const cost = session.buildings.next(this.building)?.cost ?? [];
     const check = session.buildings.check(this.building, [session.safe, session.inventory]);
     return {
-      text: `построить ${name}: ${formatCost(cost, (id) => item(id).name)}`,
+      text: `${name}: построить — ${formatCost(cost, (id) => item(id).name)}`,
       actionable: check.ok,
     };
   }

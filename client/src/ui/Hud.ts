@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { ENERGY } from '../energy/Energy.ts';
+import { BUFFS } from '../food/FoodBuff.ts';
 import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
@@ -51,6 +52,7 @@ export class Hud {
   private readonly energyTimer: Phaser.GameObjects.Text | null;
   private readonly harvestText: Phaser.GameObjects.Text | null;
   private readonly toastText: Phaser.GameObjects.Text;
+  private readonly buffText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, mode: HudMode) {
     this.mode = mode;
@@ -79,6 +81,10 @@ export class Hud {
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 35, '', { originX: 1, color: COLORS.textDim }))
         : null;
+    // Баф от еды — под шкалами (в вылазке ниже заражения).
+    this.buffText = fixed(
+      addText(scene, X, mode === 'sortie' ? 36 : 30, '', { originX: 0, color: COLORS.accent }),
+    );
     this.toastText = fixed(addText(scene, GAME_WIDTH / 2, 70, '', { hud: true }))
       .setWordWrapWidth(360)
       .setAlign('center')
@@ -119,6 +125,8 @@ export class Hud {
 
     if (this.mode === 'sortie') this.drawInfection(25);
     if (this.energyText) this.drawEnergy();
+    const buff = session.foodBuff.active(clock.now());
+    this.buffText.setText(buff ? `${BUFFS[buff.kind].name} · ${formatDuration(buff.msLeft)}` : '');
     this.drawQuickSlots(dtMs);
   }
 
@@ -189,11 +197,25 @@ export class Hud {
 }
 
 /** Подсказка при нехватке энергии (PRD §3: что делать, а не просто «нельзя»). */
-export function notEnoughEnergyText(cost: number, have: number): string {
+export function notEnoughEnergyText(
+  cost: number,
+  have: number,
+  food: string | null = null,
+): string {
   const missing = cost - have;
   const minutes = Math.ceil((missing * ENERGY.regenIntervalMs) / 60_000);
-  return (
-    `Не хватает энергии: нужно ${cost}, есть ${have}.\n` +
-    `Приготовьте еду, соберите урожай или подождите ~${minutes} мин.`
-  );
+  const advice = food
+    ? `Съешьте ${food.toLowerCase()} из инвентаря`
+    : 'Приготовьте еду на кухне, соберите урожай';
+  return `Не хватает энергии: нужно ${cost}, есть ${have}.\n${advice} или подождите ~${minutes} мин.`;
+}
+
+/** Еда в инвентаре, которой можно поесть прямо сейчас (для подсказки при нехватке энергии). */
+export function foodInInventory(): string | null {
+  for (const stack of session.inventory.slots) {
+    if (!stack) continue;
+    const def = item(stack.id);
+    if (def.kind === 'consumable' && def.effect.kind === 'food') return def.name;
+  }
+  return null;
 }

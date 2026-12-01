@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
-import type { Player } from '../entities/Player.ts';
+import { type Player, useBlockReason } from '../entities/Player.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
@@ -260,7 +260,9 @@ export class InventoryScene extends Phaser.Scene {
         return;
       case 'consumable':
         this.setStatus(
-          this.player.useItem(stack.id) ? `Используется: ${def.name}` : 'Сейчас нельзя',
+          this.player.useItem(stack.id)
+            ? `Используется: ${def.name}`
+            : (useBlockReason(stack.id) ?? 'Сейчас нельзя'),
         );
         return;
       case 'lore':

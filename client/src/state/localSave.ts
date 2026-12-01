@@ -1,5 +1,6 @@
 import type { CorpseState, LocationSnapshot } from '../death/corpse.ts';
 import type { EnergySave } from '../energy/Energy.ts';
+import type { FoodBuffSave } from '../food/FoodBuff.ts';
 import type { GardenSave } from '../home/Garden.ts';
 import type { HomeSave } from '../home/HomeState.ts';
 import { type ItemId, isItemId, item } from '../items/catalog.ts';
@@ -31,6 +32,8 @@ export interface LocalSave {
   buildings?: Record<string, number>;
   /** Посадки на грядках; битые записи отбрасывает `Garden`. */
   garden?: GardenSave;
+  /** Баф от еды; битый отбрасывает `FoodBuff`. */
+  foodBuff?: FoodBuffSave | null;
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -60,6 +63,7 @@ export function loadLocalSave(): LocalSave | null {
       buildings:
         typeof data.buildings === 'object' && data.buildings !== null ? data.buildings : undefined,
       garden: typeof data.garden === 'object' && data.garden !== null ? data.garden : undefined,
+      foodBuff: data.foodBuff ?? null,
     };
   } catch {
     return null;

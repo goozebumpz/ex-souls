@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 20,
+ "nextobjectid": 21,
  "layers": [
   {
    "id": 1,
@@ -1921,6 +1921,25 @@
      "height": 0,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 20,
+     "name": "station",
+     "type": "",
+     "point": true,
+     "x": 136,
+     "y": 264,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "kind",
+       "type": "string",
+       "value": "kitchen"
+      }
+     ]
     }
    ]
   }

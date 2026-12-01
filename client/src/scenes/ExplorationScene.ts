@@ -29,7 +29,7 @@ import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
-import { Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
+import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
@@ -294,8 +294,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private tickInfection(delta: number): void {
     const { infection } = session;
     if (this.infectionRate > 0) {
-      // Множители ночи (T-210) и стадии чумы (T-208) появятся позже.
-      const crossed = infection.tick(Math.min(delta, 50), this.infectionRate);
+      // Пока — только баф еды; множители ночи (T-210) и стадии чумы (T-208) появятся позже.
+      const multiplier = session.foodBuff.infectionMultiplier(clock.now());
+      const crossed = infection.tick(Math.min(delta, 50), this.infectionRate, multiplier);
       if (crossed) this.hud.toast(crossed, 2500);
     }
     // С 75% мир «плывёт»: пульсирующая виньетка.
@@ -503,7 +504,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
       return;
     }
     if (!session.spendEnergy(terms.cost)) {
-      this.hud.toast(notEnoughEnergyText(terms.cost, session.energy.current(clock.now())));
+      this.hud.toast(
+        notEnoughEnergyText(terms.cost, session.energy.current(clock.now()), foodInInventory()),
+      );
       return;
     }
     fadeToScene(this, SceneKey.Location, { locationId: exit.target });
