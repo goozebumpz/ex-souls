@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import './style.css';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config.ts';
+import { input } from './input/index.ts';
 import { BootScene } from './scenes/BootScene.ts';
+import { ControlsScene } from './scenes/ControlsScene.ts';
 import { HomeScene } from './scenes/HomeScene.ts';
 import { LocationScene } from './scenes/LocationScene.ts';
 import { MainMenuScene } from './scenes/MainMenuScene.ts';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'app',
   width: GAME_WIDTH,
@@ -23,5 +25,12 @@ new Phaser.Game({
     default: 'arcade',
     arcade: { debug: false },
   },
-  scene: [BootScene, MainMenuScene, HomeScene, LocationScene],
+  // Клавиатуру обрабатывает наш InputController; Phaser оставляем только указатель (клики по меню).
+  input: { keyboard: false },
+  scene: [BootScene, MainMenuScene, ControlsScene, HomeScene, LocationScene],
 });
+
+const surface = document.getElementById('app');
+if (surface) input.attach(surface);
+// Ввод опрашивается раз в кадр до update() сцен.
+game.events.on(Phaser.Core.Events.PRE_STEP, () => input.update());

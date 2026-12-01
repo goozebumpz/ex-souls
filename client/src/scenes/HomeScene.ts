@@ -1,4 +1,6 @@
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { input } from '../input/index.ts';
+import { bindDeviceText, moveLabel } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { ExplorationScene } from './ExplorationScene.ts';
 import { SceneKey } from './keys.ts';
@@ -18,9 +20,19 @@ export class HomeScene extends ExplorationScene {
     super.create();
     addText(this, GAME_WIDTH / 2, 12, 'Дом — окраина леса', { size: 16, hud: true });
     // Временно: дорога на правом краю ведёт сразу в деревню. Экран выбора локации — T-202.
-    const hint = 'WASD — ходить   дорога справа — вылазка   Esc — меню';
-    addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, hint, { color: COLORS.textDim, hud: true });
+    const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', {
+      color: COLORS.textDim,
+      hud: true,
+    });
+    bindDeviceText(
+      this,
+      hint,
+      () => `${moveLabel()} — ходить   дорога справа — вылазка   ${input.label('pause')} — меню`,
+    );
+  }
 
-    this.input.keyboard?.once('keydown-ESC', () => fadeToScene(this, SceneKey.MainMenu));
+  update(): void {
+    super.update();
+    if (input.justPressed('pause')) fadeToScene(this, SceneKey.MainMenu);
   }
 }

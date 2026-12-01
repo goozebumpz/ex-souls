@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
 import { COLORS, PLAYER_SPEED } from '../config.ts';
-import { movementVector } from './movement.ts';
+import { input } from '../input/index.ts';
+import type { Vector } from './movement.ts';
 
 /** Размер плейсхолдера игрока, px. */
 const PLAYER_SIZE = 12;
 
-/** Игрок: блок-плейсхолдер с top-down движением. Ввод временно прямой (абстракция действий — T-103). */
+/** Игрок: блок-плейсхолдер с top-down движением. */
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  private readonly keys: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key[]>;
+  /** Последнее ненулевое направление движения — понадобится для ударов и переката (T-104). */
+  facing: Vector = { x: 0, y: 1 };
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'block');
@@ -16,28 +18,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.setTint(COLORS.player).setDisplaySize(PLAYER_SIZE, PLAYER_SIZE).setDepth(10);
     this.setCollideWorldBounds(true);
-
-    const K = Phaser.Input.Keyboard.KeyCodes;
-    const kb = scene.input.keyboard;
-    if (!kb) throw new Error('Keyboard input is not available');
-    const add = (...codes: number[]) => codes.map((code) => kb.addKey(code));
-    this.keys = {
-      up: add(K.W, K.UP),
-      down: add(K.S, K.DOWN),
-      left: add(K.A, K.LEFT),
-      right: add(K.D, K.RIGHT),
-    };
   }
 
   /** Вызывать из update() сцены. */
   updateMovement(): void {
-    const held = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((k) => k.isDown);
-    const dir = movementVector({
-      up: held(this.keys.up),
-      down: held(this.keys.down),
-      left: held(this.keys.left),
-      right: held(this.keys.right),
-    });
+    const dir = input.move();
     this.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
+    const length = Math.hypot(dir.x, dir.y);
+    if (length > 0) this.facing = { x: dir.x / length, y: dir.y / length };
   }
 }

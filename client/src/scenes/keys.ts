@@ -1,6 +1,7 @@
 export const SceneKey = {
   Boot: 'Boot',
   MainMenu: 'MainMenu',
+  Controls: 'Controls',
   Home: 'Home',
   Location: 'Location',
 } as const;
