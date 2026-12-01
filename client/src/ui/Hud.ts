@@ -11,7 +11,8 @@ import { addText } from './text.ts';
 export type HudMode = 'home' | 'sortie';
 
 export interface HudVitals {
-  health: { current: number; max: number; ratio: number };
+  /** baseMax — максимум без штрафов: «запертая» заражением часть рисуется отдельно. */
+  health: { current: number; max: number; baseMax: number; ratio: number };
   stamina: { current: number; max: number; ratio: number };
 }
 
@@ -97,7 +98,11 @@ export class Hud {
     this.lastHp = hp.ratio;
     const trail = this.hpTrail.update(hp.ratio, dtMs);
     const hpWidth = hp.max * PX_PER_UNIT;
-    this.frame(8, hpWidth, 5);
+    const baseWidth = hp.baseMax * PX_PER_UNIT;
+    this.frame(8, baseWidth, 5);
+    // Часть максимума, отнятая заражением.
+    if (baseWidth > hpWidth)
+      g.fillStyle(COLORS.hpLocked, 1).fillRect(X + hpWidth, 8, baseWidth - hpWidth, 5);
     g.fillStyle(COLORS.hpTrail, 0.8).fillRect(X, 8, hpWidth * trail, 5);
     const pulse =
       hp.ratio > 0 && hp.ratio < LOW_HP ? 0.55 + 0.45 * Math.sin(this.elapsedMs / 120) : 1;

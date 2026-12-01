@@ -9,6 +9,9 @@ import { session } from '../state/session.ts';
 import { floatText } from '../ui/floatText.ts';
 import type { Vector } from './movement.ts';
 
+/** Событие сцены: заражение пересекло порог (аргумент — текст сообщения). */
+export const INFECTION_THRESHOLD_EVENT = 'infection-threshold';
+
 /** Размер плейсхолдера игрока, px. */
 const PLAYER_SIZE = 12;
 /** Полуугол сектора, которым рисуется взмах, рад. */
@@ -90,13 +93,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const speed = this.moveSpeed(moveDir !== null && controls, dt);
       this.setVelocity(move.x * speed, move.y * speed);
     }
-    this.stamina.update(dt);
+    this.applyInfection(dt);
     this.hurtMs = Math.max(0, this.hurtMs - dt);
     this.drawState();
   }
 
-  /** Удар по игроку от атакующего в точке `from`. */
-  receiveHit(damage: number, from: { x: number; y: number }): HitOutcome {
+  /** Удар по игроку от атакующего в точке `from`; пропущенный удар заражённого добавляет заражение. */
+  receiveHit(damage: number, from: { x: number; y: number }, infection = 0): HitOutcome {
     const toAttacker = normalize({ x: from.x - this.x, y: from.y - this.y }) ?? this.facing;
     const before = this.health.current;
     const outcome = this.combat.receiveHit(damage, toAttacker);
@@ -106,6 +109,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       floatText(this.scene, this.x, this.y - 12, `-${Math.round(before - this.health.current)}`, {
         color: COLORS.text,
       });
+      if (infection > 0) this.infect(infection);
     }
     const label = OUTCOME_TEXT[outcome];
     if (label) floatText(this.scene, this.x, this.y - 20, label.text, { color: label.color });
@@ -154,14 +158,36 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         floatText(this.scene, this.x, this.y - 12, `+${healed}`, { color: COLORS.heal });
         return;
       }
-      case 'cureInfection':
-        // Шкала заражения появится в T-203.
-        floatText(this.scene, this.x, this.y - 12, 'заражения нет', { color: COLORS.textDim });
+      case 'cureInfection': {
+        const before = session.infection.current;
+        session.infection.reduce(effect.amount);
+        const cured = Math.round(before - session.infection.current);
+        floatText(this.scene, this.x, this.y - 12, cured > 0 ? `−${cured} Тлен` : 'Тлена нет', {
+          color: COLORS.heal,
+        });
         return;
+      }
       case 'restoreMana':
         floatText(this.scene, this.x, this.y - 12, 'маны нет', { color: COLORS.textDim });
         return;
     }
+  }
+
+  /** Эффекты порогов заражения (PRD §5.1): выносливость, максимум HP, урон на 100%. */
+  private applyInfection(dt: number): void {
+    const { infection } = session;
+    this.health.setMaxMultiplier(infection.maxHpMultiplier);
+    this.stamina.update(dt, infection.staminaRegenMultiplier);
+    if (infection.damagePerSec > 0) this.health.damage((infection.damagePerSec * dt) / 1000);
+  }
+
+  /** Добавить заражение; о новом пороге сообщает сцене (она покажет сообщение). */
+  infect(amount: number): void {
+    const crossed = session.infection.add(amount);
+    floatText(this.scene, this.x + 8, this.y - 20, `+${Math.round(amount)} Тлен`, {
+      color: COLORS.infectionText,
+    });
+    if (crossed) this.scene.events.emit(INFECTION_THRESHOLD_EVENT, crossed);
   }
 
   /** Хитбокс удара: круг перед игроком. */

@@ -21,7 +21,8 @@ export interface MobTarget {
   x: number;
   y: number;
   isAlive(): boolean;
-  receiveHit(damage: number, from: Vector): HitOutcome;
+  /** `infection` — сколько заражения добавит пропущенный удар. */
+  receiveHit(damage: number, from: Vector, infection?: number): HitOutcome;
 }
 
 /** Что моб получает от сцены. */
@@ -162,6 +163,7 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
           radius: a.projectileRadius,
           maxDistance: a.maxDistance,
           damage: this.cfg.damage,
+          infection: this.rollInfection(),
           color: COLORS.mobWindup,
         });
         return;
@@ -193,11 +195,20 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
   }
 
   private hitTarget(): void {
-    const outcome = this.ctx.target.receiveHit(this.cfg.damage, { x: this.x, y: this.y });
+    const outcome = this.ctx.target.receiveHit(
+      this.cfg.damage,
+      { x: this.x, y: this.y },
+      this.rollInfection(),
+    );
     if (outcome === 'parried') {
       this.brain.stun(this.cfg.stunMs);
       floatText(this.scene, this.x, this.y - 14, 'оглушён', { color: COLORS.textDim });
     }
+  }
+
+  private rollInfection(): number {
+    const [min, max] = this.cfg.infection;
+    return min + Math.floor(Math.random() * (max - min + 1));
   }
 
   private die(): void {

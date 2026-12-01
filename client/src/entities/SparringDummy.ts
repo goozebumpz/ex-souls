@@ -24,7 +24,7 @@ type Phase =
 export interface SparringTarget {
   x: number;
   y: number;
-  receiveHit(damage: number, from: { x: number; y: number }): HitOutcome;
+  receiveHit(damage: number, from: { x: number; y: number }, infection?: number): HitOutcome;
 }
 
 /** Манекен, который замахивается и бьёт по кругу — для тренировки блока, парирования и переката. */

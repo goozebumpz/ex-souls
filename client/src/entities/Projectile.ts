@@ -15,6 +15,8 @@ export interface ProjectileSpec {
   radius: number;
   maxDistance: number;
   damage: number;
+  /** Заражение при попадании. */
+  infection: number;
   color: number;
 }
 
@@ -61,7 +63,7 @@ export class Projectile {
 
     // Удар «прилетает» оттуда, откуда летел снаряд: блок держит его только спереди.
     const from = { x: this.shape.x - dir.x * 16, y: this.shape.y - dir.y * 16 };
-    const outcome = this.target.receiveHit(this.spec.damage, from);
+    const outcome = this.target.receiveHit(this.spec.damage, from, this.spec.infection);
     if (outcome === 'evaded') this.dodged = true;
     else this.destroy();
   }

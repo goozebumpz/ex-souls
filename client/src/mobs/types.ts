@@ -28,6 +28,8 @@ export interface MobConfig {
   elite?: boolean;
   /** Таблица дропа при смерти. */
   loot: LootTableId;
+  /** Заражение за пропущенный удар [мин, макс] (PRD §5.1: +5…+15). */
+  infection: [number, number];
 
   patrolSpeed: number;
   chaseSpeed: number;
@@ -73,6 +75,7 @@ export const MOB_TYPES = {
   husk: {
     ...BASE,
     loot: 'husk',
+    infection: [5, 8],
     name: 'Оболочка',
     hp: 40,
     damage: 12,
@@ -93,6 +96,7 @@ export const MOB_TYPES = {
   brute: {
     ...BASE,
     loot: 'brute',
+    infection: [10, 15],
     name: 'Распухший',
     hp: 110,
     damage: 26,
@@ -114,6 +118,7 @@ export const MOB_TYPES = {
   hound: {
     ...BASE,
     loot: 'hound',
+    infection: [5, 7],
     name: 'Гончая',
     hp: 22,
     damage: 8,
@@ -135,6 +140,7 @@ export const MOB_TYPES = {
   spitter: {
     ...BASE,
     loot: 'spitter',
+    infection: [8, 12],
     name: 'Плевальщик',
     hp: 30,
     damage: 10,
@@ -162,6 +168,7 @@ export const MOB_TYPES = {
   bellringer: {
     ...BASE,
     loot: 'bellringer',
+    infection: [8, 12],
     name: 'Звонарь',
     elite: true,
     hp: 160,

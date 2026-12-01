@@ -34,9 +34,32 @@ export class BootScene extends Phaser.Scene {
 
   /** Белый блок размером с тайл: красится через setTint в цвет нужного объекта. */
   private createPlaceholderTextures(): void {
+    this.createVignette();
     const g = this.make.graphics({}, false);
     g.fillStyle(0xffffff).fillRect(0, 0, TILE_SIZE, TILE_SIZE);
     g.generateTexture('block', TILE_SIZE, TILE_SIZE);
     g.destroy();
+  }
+
+  /** Виньетка заражения: прозрачный центр, тёмно-фиолетовые края. */
+  private createVignette(): void {
+    const texture = this.textures.createCanvas('vignette', GAME_WIDTH, GAME_HEIGHT);
+    const ctx = texture?.getContext();
+    if (!texture || !ctx) return;
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const gradient = ctx.createRadialGradient(
+      cx,
+      cy,
+      GAME_HEIGHT * 0.25,
+      cx,
+      cy,
+      GAME_WIDTH * 0.62,
+    );
+    gradient.addColorStop(0, 'rgba(40, 10, 40, 0)');
+    gradient.addColorStop(1, 'rgba(40, 10, 40, 1)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    texture.refresh();
   }
 }

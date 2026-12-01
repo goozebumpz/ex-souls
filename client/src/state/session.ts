@@ -1,4 +1,5 @@
 import { Energy } from '../energy/Energy.ts';
+import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
@@ -17,8 +18,8 @@ export class GameSession {
   readonly quick = new QuickSlots(4);
   /** Мана для рун (PRD §6: 50). Трата и восстановление — T-401. */
   readonly mana = new Meter(50);
-  /** Заражение в вылазке 0…100 (PRD §5.1). Рост и пороги — T-203. */
-  readonly infection = new Meter(100, 0);
+  /** Заражение в вылазке 0…100 (PRD §5.1). Сбрасывается дома. */
+  readonly infection = new Infection();
   /** Энергия на вход в локации (PRD §3). Регенерация по реальному времени, в том числе офлайн. */
   readonly energy = new Energy(loadLocalSave()?.energy ?? null, clock.now());
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */

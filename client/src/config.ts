@@ -37,6 +37,8 @@ export const COLORS = {
   mana: 0x4a6ab0,
   infection: 0x8a4a8a,
   thresholdTick: 0xc9c2b0,
+  infectionText: '#b070b0',
+  hpLocked: 0x4a2a4a,
   energy: 0xd9a441,
   hudBackground: 'rgba(11, 9, 8, 0.75)',
 } as const;

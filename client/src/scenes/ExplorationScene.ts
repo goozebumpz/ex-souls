@@ -5,10 +5,11 @@ import { Chest } from '../entities/Chest.ts';
 import type { Interactable } from '../entities/Interactable.ts';
 import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
-import { Player } from '../entities/Player.ts';
+import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
 import { Projectile } from '../entities/Projectile.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { locationInfo } from '../locations/config.ts';
@@ -34,6 +35,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private mobs: Mob[] = [];
   private projectiles: Projectile[] = [];
   private hud!: Hud;
+  private vignette!: Phaser.GameObjects.Image;
+  /** Скорость роста заражения в этой локации, %/с (0 — дома). */
+  private infectionRate = 0;
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
@@ -64,6 +68,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.mobs, this.mobs);
     this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
     this.hud = new Hud(this, this.hudMode());
+    this.setupInfection();
     this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
     this.insideExit = null;
     this.labelExits();
@@ -78,6 +83,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    this.tickInfection(delta);
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
     for (const mob of this.mobs) mob.tick(delta);
@@ -119,6 +125,34 @@ export abstract class ExplorationScene extends Phaser.Scene {
       if (DEBUG)
         console.debug(`[combat] ${swing.kind} step=${swing.comboStep} dmg=${swing.damage}`);
     }
+  }
+
+  /** Дома заражение сбрасывается (чистый огонь очага); в вылазке растёт со скоростью локации. */
+  private setupInfection(): void {
+    if (this.hudMode() === 'home') session.infection.reset();
+    const info = locationInfo(this.mapKey());
+    this.infectionRate =
+      this.hudMode() === 'sortie' && info ? ratePerSecForMinutes(info.infectionMinutesToFull) : 0;
+    this.events.on(INFECTION_THRESHOLD_EVENT, (text: string) => this.hud.toast(text, 2500));
+    this.vignette = this.add
+      .image(0, 0, 'vignette')
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(90)
+      .setAlpha(0);
+  }
+
+  private tickInfection(delta: number): void {
+    const { infection } = session;
+    if (this.infectionRate > 0) {
+      // Множители ночи (T-210) и стадии чумы (T-208) появятся позже.
+      const crossed = infection.tick(Math.min(delta, 50), this.infectionRate);
+      if (crossed) this.hud.toast(crossed, 2500);
+    }
+    // С 75% мир «плывёт»: пульсирующая виньетка.
+    const d = infection.distortion;
+    const pulse = 0.85 + 0.15 * Math.sin(this.time.now / 400);
+    this.vignette.setAlpha(d > 0 ? (0.25 + 0.5 * d) * pulse : 0);
   }
 
   /** Подсказка у ближайшего сундука/кучки и открытие окна лута. */

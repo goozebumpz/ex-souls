@@ -4,11 +4,18 @@ export interface LocationInfo {
   difficulty: number;
   /** Энергия на вход; покрывает дорогу туда и обратно. */
   energyCost: number;
+  /** За сколько минут заражение доходит до 100% (PRD §5.1: 12/9/7 на сложности 1/2/3). */
+  infectionMinutesToFull: number;
 }
 
 /** Локации MVP (PRD §3). Позже — конфиг с сервера и редактор в админке (T-501, T-702). */
 export const LOCATIONS = {
-  village: { name: 'Заражённая деревня', difficulty: 1, energyCost: 15 },
+  village: {
+    name: 'Заражённая деревня',
+    difficulty: 1,
+    energyCost: 15,
+    infectionMinutesToFull: 12,
+  },
 } satisfies Record<string, LocationInfo>;
 
 export type LocationId = keyof typeof LOCATIONS;
