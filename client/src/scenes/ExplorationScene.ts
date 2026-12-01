@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
-import { COLORS, DEBUG } from '../config.ts';
+import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { dropInventoryOnDeath } from '../death/corpse.ts';
 import { Chest } from '../entities/Chest.ts';
+import { Corpse } from '../entities/Corpse.ts';
 import type { Interactable } from '../entities/Interactable.ts';
 import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
@@ -41,6 +43,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
+  /** Игрок погиб, идёт экран смерти. */
+  private dying = false;
+  /** Эта смерть заменила непобранные останки. */
+  private lostOldCorpse = false;
   private prompt!: Phaser.GameObjects.Text;
 
   /** Ключ Tiled-карты для этой сцены. */
@@ -62,6 +68,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.mobs = this.spawnMobs();
     const chests = this.spawnChests();
     this.interactables = [...chests];
+    this.spawnCorpse();
+    this.dying = false;
     const obstacles = [...dummies, ...this.sparrings, ...chests];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
@@ -101,9 +109,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     }
     this.updateInteraction();
 
-    // Временно: при смерти — домой с полным HP. Труп и потеря инвентаря — T-205.
     if (this.player.health.dead) {
-      fadeToScene(this, SceneKey.Home);
+      if (!this.dying) this.die();
       return;
     }
     const exit =
@@ -125,6 +132,73 @@ export abstract class ExplorationScene extends Phaser.Scene {
       if (DEBUG)
         console.debug(`[combat] ${swing.kind} step=${swing.comboStep} dmg=${swing.damage}`);
     }
+  }
+
+  /**
+   * Смерть (PRD §4): инвентарь вылазки остаётся трупом на месте, экипировка — на игроке.
+   * Возрождение дома: полное HP, заражение сброшено (это делает сцена дома).
+   * Здесь же позже — талисман воскрешения (T-207) и воскрешение за монеты (T-209).
+   */
+  private die(): void {
+    this.dying = true;
+    session.modalOpen = true;
+    this.scene.stop(SceneKey.Inventory);
+    this.scene.stop(SceneKey.Loot);
+    // Дом — безопасное место: там вещи не теряются.
+    const inSortie = this.hudMode() === 'sortie';
+    if (inSortie) {
+      const previous = session.corpse;
+      session.corpse = dropInventoryOnDeath(
+        session.inventory,
+        this.mapKey(),
+        this.player.x,
+        this.player.y,
+      );
+      // Правило второй смерти: прежние останки (если были) теряются.
+      this.lostOldCorpse = previous !== null;
+    }
+    this.showDeathScreen(inSortie);
+  }
+
+  private showDeathScreen(itemsLeft: boolean): void {
+    const shade = this.add
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 1)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(200)
+      .setAlpha(0);
+    const title = addText(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 10, 'ТЛЕН ЗАБРАЛ ТЕБЯ', {
+      size: 32,
+      color: COLORS.death,
+    })
+      .setScrollFactor(0)
+      .setDepth(201)
+      .setAlpha(0);
+    const lines = [];
+    if (itemsLeft && session.corpse) lines.push('Вещи остались здесь. Вернись за ними.');
+    if (itemsLeft && this.lostOldCorpse) lines.push('Прежние останки рассыпались в прах.');
+    const subtitle = addText(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 18, lines.join('\n'), {
+      color: COLORS.textDim,
+    })
+      .setAlign('center')
+      .setScrollFactor(0)
+      .setDepth(201)
+      .setAlpha(0);
+    this.tweens.add({ targets: shade, alpha: 0.75, duration: 600 });
+    this.tweens.add({ targets: [title, subtitle], alpha: 1, duration: 600, delay: 300 });
+    this.time.delayedCall(2800, () => fadeToScene(this, SceneKey.Home, { afterDeath: true }));
+  }
+
+  /** Останки игрока, если он погиб в этой локации. */
+  private spawnCorpse(): void {
+    const state = session.corpse;
+    if (!state || state.locationId !== this.mapKey()) return;
+    this.interactables.push(
+      new Corpse(this, state, () => {
+        session.corpse = null;
+        this.hud.toast('Вещи возвращены', 2000);
+      }),
+    );
   }
 
   /** Дома заражение сбрасывается (чистый огонь очага); в вылазке растёт со скоростью локации. */
@@ -155,9 +229,16 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.vignette.setAlpha(d > 0 ? (0.25 + 0.5 * d) * pulse : 0);
   }
 
+  /** Сообщение в HUD для наследников (дом, локация). */
+  protected toast(text: string, ms?: number): void {
+    this.hud.toast(text, ms);
+  }
+
   /** Подсказка у ближайшего сундука/кучки и открытие окна лута. */
   private updateInteraction(): void {
-    this.interactables = this.interactables.filter((i) => !(i instanceof LootPile && i.destroyed));
+    this.interactables = this.interactables.filter(
+      (i) => !((i instanceof LootPile || i instanceof Corpse) && i.destroyed),
+    );
     const target = session.modalOpen ? null : this.nearestInteractable();
     const prompt = target?.prompt();
     if (!target || !prompt) {

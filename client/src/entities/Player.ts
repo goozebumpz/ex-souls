@@ -65,6 +65,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Вызывать из update() сцены. */
   tick(deltaMs: number): void {
     const dt = Math.min(deltaMs, MAX_FRAME_MS);
+    if (this.health.dead) {
+      this.setVelocity(0, 0);
+      this.fx.clear();
+      this.setTint(COLORS.corpse).setAlpha(0.6);
+      return;
+    }
     // Открыто окно — персонаж стоит и не реагирует на ввод (мир при этом не на паузе).
     const controls = !session.modalOpen;
     const held = (a: Action) => controls && input.isDown(a);

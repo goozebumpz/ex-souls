@@ -39,6 +39,8 @@ export const COLORS = {
   thresholdTick: 0xc9c2b0,
   infectionText: '#b070b0',
   hpLocked: 0x4a2a4a,
+  corpse: 0x5a5048,
+  death: '#b03a2e',
   energy: 0xd9a441,
   hudBackground: 'rgba(11, 9, 8, 0.75)',
 } as const;

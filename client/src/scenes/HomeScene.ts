@@ -1,5 +1,6 @@
 import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
+import { locationInfo } from '../locations/config.ts';
 import { session } from '../state/session.ts';
 import type { HudMode } from '../ui/Hud.ts';
 import { bindFadingHint, fadeAreaTitle, moveLabel } from '../ui/hint.ts';
@@ -22,8 +23,15 @@ export class HomeScene extends ExplorationScene {
     return 'home';
   }
 
+  private afterDeath = false;
+
+  init(data: { afterDeath?: boolean } = {}): void {
+    this.afterDeath = data.afterDeath ?? false;
+  }
+
   create(): void {
     super.create();
+    if (this.afterDeath) this.remindAboutCorpse();
     fadeAreaTitle(
       this,
       addText(this, GAME_WIDTH / 2, 14, 'Дом — окраина леса', { size: 16, hud: true }),
@@ -42,6 +50,17 @@ export class HomeScene extends ExplorationScene {
         `${input.label('block')} блок  ${input.label('roll')} перекат  ` +
         `${input.label('inventory')} инвентарь  ${input.label('pause')} меню`,
     );
+  }
+
+  /** После смерти — напоминание, где остались вещи. */
+  private remindAboutCorpse(): void {
+    const corpse = session.corpse;
+    if (!corpse) {
+      this.toast('Ты очнулся у очага. С собой ничего не было.');
+      return;
+    }
+    const place = locationInfo(corpse.locationId)?.name ?? corpse.locationId;
+    this.toast(`Ты очнулся у очага. Вещи остались: ${place}.`);
   }
 
   update(time: number, delta: number): void {

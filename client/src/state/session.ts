@@ -1,3 +1,4 @@
+import type { CorpseState } from '../death/corpse.ts';
 import { Energy } from '../energy/Energy.ts';
 import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
@@ -24,6 +25,8 @@ export class GameSession {
   readonly energy = new Energy(loadLocalSave()?.energy ?? null, clock.now());
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */
   modalOpen = false;
+  /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
+  corpse: CorpseState | null = null;
 
   constructor() {
     this.giveStartingKit();
