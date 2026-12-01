@@ -1,6 +1,7 @@
 import type { CorpseState } from '../death/corpse.ts';
 import { Energy } from '../energy/Energy.ts';
 import { type BuildingKind, Buildings, SAFE_SLOTS_BY_LEVEL } from '../home/buildings.ts';
+import { Garden } from '../home/Garden.ts';
 import { HomeState } from '../home/HomeState.ts';
 import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
@@ -35,6 +36,8 @@ export class GameSession {
   );
   /** Участок дома: таймеры узлов ресурсов и суточный лимит добычи (PRD §7.2). */
   readonly home = new HomeState(this.loaded?.home ?? null, clock.now());
+  /** Посадки на грядках: рост по реальному времени, в том числе офлайн (PRD §7.1). */
+  readonly garden = new Garden(this.loaded?.garden);
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */
   modalOpen = false;
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
@@ -74,6 +77,7 @@ export class GameSession {
       home: this.home.toSave(now),
       safe: copySlots(this.safe),
       buildings: this.buildings.toSave(),
+      garden: this.garden.toSave(),
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,
@@ -104,6 +108,9 @@ export class GameSession {
     this.inventory.add('antidote', 1);
     this.inventory.add('forester_axe', 1);
     this.inventory.add('wood', 5);
+    // Семена на первые грядки (одно уходит на постройку).
+    this.inventory.add('turnip_seed', 3);
+    this.inventory.add('herb_seed', 2);
     this.quick.assign(0, 'plantain_draught');
     this.quick.assign(1, 'antidote');
   }

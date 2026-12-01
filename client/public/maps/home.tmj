@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 13,
+ "nextobjectid": 20,
  "layers": [
   {
    "id": 1,
@@ -1837,6 +1837,90 @@
        "value": "furnace"
       }
      ]
+    },
+    {
+     "id": 13,
+     "name": "garden",
+     "type": "",
+     "point": true,
+     "x": 296,
+     "y": 120,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 14,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 328,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 15,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 360,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 16,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 328,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 17,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 360,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 18,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 392,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 19,
+     "name": "plot",
+     "type": "",
+     "point": true,
+     "x": 392,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
     }
    ]
   }

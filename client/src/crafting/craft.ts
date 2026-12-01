@@ -16,6 +16,16 @@ export function countIn(stores: Inventory[], id: ItemId): number {
   return stores.reduce((sum, s) => sum + s.count(id), 0);
 }
 
+/** Забрать предмет по порядку хранилищ (сначала сейф, потом инвентарь). Возвращает, сколько забрано. */
+export function takeFrom(stores: Inventory[], id: ItemId, count: number): number {
+  let left = count;
+  for (const store of stores) {
+    if (left === 0) break;
+    left -= store.remove(id, left);
+  }
+  return count - left;
+}
+
 /**
  * Можно ли скрафтить. `sources` — откуда брать ингредиенты, `outputs` — куда класть результат.
  */

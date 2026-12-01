@@ -163,6 +163,30 @@ export const ITEMS = {
     color: 0x4a8a4a,
     glyph: 'Тр',
   },
+  turnip: {
+    kind: 'resource',
+    name: 'Репа',
+    description: 'С грядки у очага. Сырой не наешься — кухня сделает из неё еду.',
+    stack: MAX_STACK,
+    color: 0xc07ab0,
+    glyph: 'Рп',
+  },
+  turnip_seed: {
+    kind: 'resource',
+    name: 'Семена репы',
+    description: 'Горсть мелких тёмных зёрен из чьего-то погреба. Посадить на грядку.',
+    stack: MAX_STACK,
+    color: 0x8a6a5a,
+    glyph: 'сР',
+  },
+  herb_seed: {
+    kind: 'resource',
+    name: 'Семена травы',
+    description: 'Сухие метёлки с последнего чистого луга. Посадить на грядку.',
+    stack: MAX_STACK,
+    color: 0x6a7a4a,
+    glyph: 'сТ',
+  },
 } satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;

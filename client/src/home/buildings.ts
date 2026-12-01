@@ -1,4 +1,4 @@
-import { countIn } from '../crafting/craft.ts';
+import { countIn, takeFrom } from '../crafting/craft.ts';
 import type { Ingredient } from '../crafting/recipes.ts';
 import type { Inventory } from '../items/Inventory.ts';
 
@@ -18,8 +18,7 @@ export interface BuildingConfig {
 }
 
 /**
- * Постройки дома (PRD §7.1–7.2) и их уровни. Грядки (T-305), кухня (T-306) и алтарь (T-308)
- * добавятся сюда же. Цены — стартовые, позже из админки (T-704).
+ * Постройки дома (PRD §7.1–7.2) и их уровни. Кухня (T-306) и алтарь (T-308) добавятся сюда же. Цены — стартовые, позже из админки (T-704).
  */
 export const BUILDINGS = {
   safe: {
@@ -71,11 +70,42 @@ export const BUILDINGS = {
       },
     ],
   },
+  garden: {
+    name: 'Грядки',
+    startBuilt: false,
+    levels: [
+      {
+        // PRD §7.1: грядки открываются деревом и семенами. Стартового набора хватает.
+        cost: [
+          { item: 'wood', count: 5 },
+          { item: 'turnip_seed', count: 1 },
+        ],
+        effect: '2 грядки',
+      },
+      {
+        cost: [
+          { item: 'wood', count: 10 },
+          { item: 'stone', count: 6 },
+        ],
+        effect: '4 грядки',
+      },
+      {
+        cost: [
+          { item: 'wood', count: 15 },
+          { item: 'stone', count: 10 },
+          { item: 'iron_ingot', count: 2 },
+        ],
+        effect: '6 грядок',
+      },
+    ],
+  },
 } satisfies Record<string, BuildingConfig>;
 
 export type BuildingKind = keyof typeof BUILDINGS;
 
 export const SAFE_SLOTS_BY_LEVEL = [0, 40, 60, 80];
+/** Сколько грядок открыто на уровне постройки «Грядки» (PRD §7.2: «больше грядок»). */
+export const GARDEN_PLOTS_BY_LEVEL = [0, 2, 4, 6];
 
 export type UpgradeCheck =
   | { ok: true }
@@ -124,13 +154,7 @@ export class Buildings {
   upgrade(kind: BuildingKind, sources: Inventory[]): boolean {
     const next = this.next(kind);
     if (!next || !this.check(kind, sources).ok) return false;
-    for (const c of next.cost) {
-      let left = c.count;
-      for (const store of sources) {
-        if (left === 0) break;
-        left -= store.remove(c.item, left);
-      }
-    }
+    for (const c of next.cost) takeFrom(sources, c.item, c.count);
     this.levels[kind]++;
     return true;
   }

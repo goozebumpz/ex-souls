@@ -56,6 +56,10 @@ export interface World {
   safes: Phaser.Math.Vector2[];
   /** Станки дома: верстак, печь и т. д. */
   stations: StationSpawn[];
+  /** Площадка постройки «Грядки» (табличка: построить, улучшить). */
+  gardens: Phaser.Math.Vector2[];
+  /** Грядки в порядке открытия уровнями постройки. */
+  plots: Phaser.Math.Vector2[];
   /** Сетка проходимости для поиска пути мобов. */
   nav: NavGrid;
 }
@@ -68,7 +72,8 @@ export interface World {
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
  *   точки `dummy` (тренировочный манекен), `sparring` (манекен, который бьёт в ответ),
  *   `mob` со строковым свойством `type`, `chest` со строковым свойством `table`,
- *   `node` со строковым свойством `resource`, точка `safe`, `station` со свойством `kind`.
+ *   `node` со строковым свойством `resource`, точка `safe`, `station` со свойством `kind`,
+ *   точка `garden` (табличка грядок) и точки `plot` (грядки; открываются по порядку в слое).
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -115,6 +120,8 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     dummies: points('dummy'),
     sparrings: points('sparring'),
     safes: points('safe'),
+    gardens: points('garden'),
+    plots: points('plot'),
     stations: objects
       .filter((o) => o.name === 'station')
       .map((o) => ({

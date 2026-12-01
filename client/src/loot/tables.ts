@@ -76,6 +76,9 @@ export const LOOT_TABLES = {
       { item: 'iron_ore', weight: 20, min: 1, max: 2 },
       { item: 'plantain_draught', weight: 15 },
       { item: 'antidote', weight: 10 },
+      // Семена для грядок (T-305): основной источник, кроме урожая.
+      { item: 'turnip_seed', weight: 12, min: 1, max: 2 },
+      { item: 'herb_seed', weight: 8, min: 1, max: 2 },
     ],
   },
   chest_village_rare: {
@@ -84,6 +87,7 @@ export const LOOT_TABLES = {
     entries: [
       { item: 'iron_ore', weight: 45, min: 2, max: 3 },
       { item: 'cloth', weight: 40, min: 1, max: 2 },
+      { item: 'herb_seed', weight: 20, min: 2, max: 3 },
       { item: 'forester_axe', weight: 15 },
     ],
   },

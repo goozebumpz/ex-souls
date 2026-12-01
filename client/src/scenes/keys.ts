@@ -8,6 +8,7 @@ export const SceneKey = {
   Loot: 'Loot',
   Storage: 'Storage',
   Workbench: 'Workbench',
+  Seeds: 'Seeds',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

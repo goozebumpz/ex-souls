@@ -1,5 +1,6 @@
 import type { CorpseState, LocationSnapshot } from '../death/corpse.ts';
 import type { EnergySave } from '../energy/Energy.ts';
+import type { GardenSave } from '../home/Garden.ts';
 import type { HomeSave } from '../home/HomeState.ts';
 import { type ItemId, isItemId, item } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
@@ -28,6 +29,8 @@ export interface LocalSave {
   player?: PlayerSave;
   /** Уровни построек дома (0 — не построено). */
   buildings?: Record<string, number>;
+  /** Посадки на грядках; битые записи отбрасывает `Garden`. */
+  garden?: GardenSave;
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -56,6 +59,7 @@ export function loadLocalSave(): LocalSave | null {
       player: validPlayer(data.player),
       buildings:
         typeof data.buildings === 'object' && data.buildings !== null ? data.buildings : undefined,
+      garden: typeof data.garden === 'object' && data.garden !== null ? data.garden : undefined,
     };
   } catch {
     return null;

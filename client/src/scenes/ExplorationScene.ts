@@ -6,10 +6,12 @@ import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../deat
 import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
+import { GardenView } from '../entities/GardenView.ts';
 import type { Interactable } from '../entities/Interactable.ts';
 import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
 import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
+import { PlotView } from '../entities/PlotView.ts';
 import { Projectile } from '../entities/Projectile.ts';
 import { ResourceNodeView } from '../entities/ResourceNodeView.ts';
 import { SafeView } from '../entities/SafeView.ts';
@@ -17,6 +19,7 @@ import { SparringDummy } from '../entities/SparringDummy.ts';
 import { StationView } from '../entities/StationView.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { isResourceKind } from '../home/config.ts';
+import type { CropKind } from '../home/crops.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { isItemId } from '../items/catalog.ts';
@@ -52,6 +55,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private insideExit: Exit | null = null;
   private chests: Chest[] = [];
   private nodes: ResourceNodeView[] = [];
+  private plots: PlotView[] = [];
   /** Цели-действия для «Взаимодействия»: узлы ресурсов, сейф. */
   private actionables: Actionable[] = [];
   /** Таблички у выходов из дома (обновляются: условия входа зависят от трупа и инвентаря). */
@@ -106,7 +110,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
         onBuilt: (name) => this.hud.toast(`Построено: ${name}`, 2000),
       });
     });
-    this.actionables = [...this.nodes, ...safes, ...benches];
+    const gardens = this.world.gardens.map(
+      (p) => new GardenView(this, p.x, p.y, (text) => this.hud.toast(text, 2000)),
+    );
+    this.plots = this.spawnPlots();
+    this.actionables = [...this.nodes, ...safes, ...benches, ...gardens, ...this.plots];
     this.spawnCorpse();
     this.dying = false;
     const obstacles = [
@@ -116,6 +124,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       ...this.nodes,
       ...safes,
       ...benches,
+      ...gardens,
     ];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
@@ -136,6 +145,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Loot);
       this.scene.stop(SceneKey.Storage);
       this.scene.stop(SceneKey.Workbench);
+      this.scene.stop(SceneKey.Seeds);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
       session.persist();
@@ -305,6 +315,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       (i) => !((i instanceof LootPile || i instanceof Corpse) && i.destroyed),
     );
     for (const node of this.nodes) node.refresh();
+    for (const plot of this.plots) plot.refresh();
     const target = session.modalOpen ? null : this.nearestTarget();
     if (!target) {
       this.prompt.setVisible(false);
@@ -391,6 +402,24 @@ export abstract class ExplorationScene extends Phaser.Scene {
         },
       });
     });
+  }
+
+  /** Грядки (участок дома): посадка, рост по реальному времени, сбор. */
+  private spawnPlots(): PlotView[] {
+    return this.world.plots.map(
+      (pos, i) =>
+        new PlotView(this, pos.x, pos.y, i, {
+          startAction: (ms, onDone) => this.player.startAction(ms, onDone),
+          pickSeed: (onPick: (crop: CropKind) => void) => {
+            session.modalOpen = true;
+            this.scene.launch(SceneKey.Seeds, { onPick });
+          },
+          toast: (text) => this.hud.toast(text, 2000),
+          dropNear: (x, y, itemId, count) => {
+            if (isItemId(itemId)) this.spawnPile(x, y, [{ id: itemId, count }], 'Не влезло');
+          },
+        }),
+    );
   }
 
   private spawnChests(): Chest[] {
