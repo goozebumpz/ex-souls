@@ -14,8 +14,7 @@ import type { Stack } from '../items/Inventory.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { session } from '../state/session.ts';
-import { QuickBar } from '../ui/QuickBar.ts';
-import { StatBars } from '../ui/StatBars.ts';
+import { Hud, type HudMode } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
@@ -32,13 +31,15 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private sparrings: SparringDummy[] = [];
   private mobs: Mob[] = [];
   private projectiles: Projectile[] = [];
-  private bars!: StatBars;
-  private quickBar!: QuickBar;
+  private hud!: Hud;
   private interactables: Interactable[] = [];
   private prompt!: Phaser.GameObjects.Text;
 
   /** Ключ Tiled-карты для этой сцены. */
   protected abstract mapKey(): string;
+
+  /** Какие шкалы показывать: дома — энергию, в вылазке — заражение. */
+  protected abstract hudMode(): HudMode;
 
   create(): void {
     fadeIn(this);
@@ -58,8 +59,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
     this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
-    this.bars = new StatBars(this);
-    this.quickBar = new QuickBar(this);
+    this.hud = new Hud(this, this.hudMode());
     this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
     // Сцена уходит (смерть, выход) — окна закрываются вместе с ней.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -78,8 +78,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     for (const projectile of this.projectiles) projectile.tick(delta);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.resolvePlayerHits();
-    this.bars.draw(this.player.health.ratio, this.player.stamina.ratio);
-    this.quickBar.draw();
+    this.hud.update(this.player, delta);
     if (!session.modalOpen && input.justPressed('inventory')) {
       input.consume('inventory');
       session.modalOpen = true;

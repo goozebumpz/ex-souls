@@ -1,0 +1,151 @@
+import type Phaser from 'phaser';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { item } from '../items/catalog.ts';
+import { session } from '../state/session.ts';
+import { TrailValue } from './TrailValue.ts';
+import { addText } from './text.ts';
+
+/** home — дома (энергия, без заражения); sortie — вылазка (заражение, без энергии). */
+export type HudMode = 'home' | 'sortie';
+
+export interface HudVitals {
+  health: { current: number; max: number; ratio: number };
+  stamina: { current: number; max: number; ratio: number };
+}
+
+const X = 8;
+/** Пикселей полоски на единицу максимума: полоска растёт вместе с максимумом, как в souls. */
+const PX_PER_UNIT = 0.8;
+/** Ниже этой доли HP полоска пульсирует. */
+const LOW_HP = 0.25;
+/** Пороги заражения (PRD §5.1). */
+const INFECTION_THRESHOLDS = [0.25, 0.5, 0.75];
+
+const SLOT = 18;
+const SLOT_GAP = 3;
+const SLOTS_Y = GAME_HEIGHT - SLOT - 11;
+/** Сколько показывается название выбранного быстрого слота, мс. */
+const SLOT_NAME_MS = 1800;
+
+/**
+ * HUD вылазки и дома: HP, стамина, мана, заражение (в вылазке), энергия (дома), быстрые слоты.
+ * Рисуется поверх мира, не прокручивается с камерой.
+ */
+export class Hud {
+  private readonly mode: HudMode;
+  private readonly g: Phaser.GameObjects.Graphics;
+  private readonly hpTrail = new TrailValue(1);
+  private lastHp = 1;
+  private elapsedMs = 0;
+  private readonly slotGlyphs: Phaser.GameObjects.Text[];
+  private readonly slotCounts: Phaser.GameObjects.Text[];
+  private readonly slotName: Phaser.GameObjects.Text;
+  private slotNameMs = 0;
+  private lastSelected = -1;
+  private lastSelectedItem: string | null = null;
+  private readonly energyText: Phaser.GameObjects.Text | null;
+
+  constructor(scene: Phaser.Scene, mode: HudMode) {
+    this.mode = mode;
+    this.g = scene.add.graphics().setScrollFactor(0).setDepth(100);
+    const fixed = <T extends Phaser.GameObjects.Text>(t: T) => t.setScrollFactor(0).setDepth(101);
+
+    const slotX = (i: number) => X + i * (SLOT + SLOT_GAP);
+    this.slotGlyphs = session.quick.slots.map((_, i) =>
+      fixed(addText(scene, slotX(i) + SLOT / 2, SLOTS_Y + SLOT / 2 - 1, '')),
+    );
+    this.slotCounts = session.quick.slots.map((_, i) =>
+      // Количество — под ячейкой, чтобы не наезжать на значок.
+      fixed(addText(scene, slotX(i) + SLOT / 2, SLOTS_Y + SLOT + 4, '')),
+    );
+    this.slotName = fixed(addText(scene, X, SLOTS_Y - 7, '', { originX: 0, color: COLORS.accent }));
+
+    this.energyText =
+      mode === 'home'
+        ? fixed(addText(scene, GAME_WIDTH - 8, 9, '', { originX: 1, color: COLORS.accent }))
+        : null;
+  }
+
+  update(vitals: HudVitals, dtMs: number): void {
+    this.elapsedMs += dtMs;
+    const g = this.g;
+    g.clear();
+
+    // HP: хвост потерянного и пульс при низком здоровье.
+    const hp = vitals.health;
+    if (hp.ratio < this.lastHp) this.hpTrail.hit();
+    this.lastHp = hp.ratio;
+    const trail = this.hpTrail.update(hp.ratio, dtMs);
+    const hpWidth = hp.max * PX_PER_UNIT;
+    this.frame(8, hpWidth, 5);
+    g.fillStyle(COLORS.hpTrail, 0.8).fillRect(X, 8, hpWidth * trail, 5);
+    const pulse =
+      hp.ratio > 0 && hp.ratio < LOW_HP ? 0.55 + 0.45 * Math.sin(this.elapsedMs / 120) : 1;
+    g.fillStyle(COLORS.hp, pulse).fillRect(X, 8, hpWidth * hp.ratio, 5);
+
+    this.bar(15, vitals.stamina.max * PX_PER_UNIT, 3, COLORS.stamina, vitals.stamina.ratio);
+    this.bar(20, session.mana.max * PX_PER_UNIT, 3, COLORS.mana, session.mana.ratio);
+
+    if (this.mode === 'sortie') this.drawInfection(25);
+    if (this.energyText) this.drawEnergy();
+    this.drawQuickSlots(dtMs);
+  }
+
+  private drawInfection(y: number): void {
+    const width = session.infection.max * PX_PER_UNIT;
+    this.bar(y, width, 3, COLORS.infection, session.infection.ratio);
+    // Отметки порогов: видно, сколько до следующего эффекта.
+    this.g.fillStyle(COLORS.thresholdTick, 0.7);
+    for (const t of INFECTION_THRESHOLDS) this.g.fillRect(X + width * t, y - 1, 1, 5);
+  }
+
+  private drawEnergy(): void {
+    const { energy } = session;
+    this.energyText?.setText(`Энергия ${Math.floor(energy.current)}/${energy.max}`);
+    const width = 70;
+    const x = GAME_WIDTH - 8 - width;
+    this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(x - 1, 16, width + 2, 4);
+    this.g.fillStyle(COLORS.energy, 1).fillRect(x, 17, width * energy.ratio, 2);
+  }
+
+  private drawQuickSlots(dtMs: number): void {
+    const { quick, inventory } = session;
+    const selectedItem = quick.slots[quick.selected] ?? null;
+    // Сменили слот или предмет в нём — ненадолго показываем название.
+    if (quick.selected !== this.lastSelected || selectedItem !== this.lastSelectedItem) {
+      this.lastSelected = quick.selected;
+      this.lastSelectedItem = selectedItem;
+      this.slotNameMs = selectedItem ? SLOT_NAME_MS : 0;
+    }
+    this.slotNameMs = Math.max(0, this.slotNameMs - dtMs);
+    this.slotName
+      .setText(selectedItem ? item(selectedItem).name : '')
+      .setAlpha(Math.min(1, this.slotNameMs / 300));
+
+    quick.slots.forEach((id, i) => {
+      const x = X + i * (SLOT + SLOT_GAP);
+      const count = id ? inventory.count(id) : 0;
+      this.g.fillStyle(COLORS.barBackground, 0.85).fillRect(x, SLOTS_Y, SLOT, SLOT);
+      if (id) {
+        this.g
+          .fillStyle(item(id).color, count > 0 ? 1 : 0.25)
+          .fillRect(x + 2, SLOTS_Y + 2, SLOT - 4, SLOT - 4);
+      }
+      const selected = i === quick.selected;
+      this.g
+        .lineStyle(1, selected ? COLORS.swingHeavy : 0x3a3530, 1)
+        .strokeRect(x, SLOTS_Y, SLOT, SLOT);
+      this.slotGlyphs[i]?.setText(id ? item(id).glyph : String(i + 1)).setAlpha(id ? 1 : 0.35);
+      this.slotCounts[i]?.setText(id ? String(count) : '');
+    });
+  }
+
+  private frame(y: number, width: number, height: number): void {
+    this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(X - 1, y - 1, width + 2, height + 2);
+  }
+
+  private bar(y: number, width: number, height: number, color: number, ratio: number): void {
+    this.frame(y, width, height);
+    this.g.fillStyle(color, 1).fillRect(X, y, Math.round(width * Math.max(0, ratio)), height);
+  }
+}

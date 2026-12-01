@@ -1,6 +1,7 @@
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
-import { bindDeviceText } from '../ui/hint.ts';
+import type { HudMode } from '../ui/Hud.ts';
+import { bindFadingHint, fadeAreaTitle } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { ExplorationScene } from './ExplorationScene.ts';
 import { type LocationSceneData, SceneKey } from './keys.ts';
@@ -22,6 +23,10 @@ export class LocationScene extends ExplorationScene {
     this.locationId = data.locationId;
   }
 
+  protected hudMode(): HudMode {
+    return 'sortie';
+  }
+
   protected mapKey(): string {
     return this.locationId;
   }
@@ -29,12 +34,13 @@ export class LocationScene extends ExplorationScene {
   create(): void {
     super.create();
     const name = PLACEHOLDER_NAMES[this.locationId] ?? this.locationId;
-    addText(this, GAME_WIDTH / 2, 12, name, { size: 16, hud: true });
-    const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', {
+    fadeAreaTitle(this, addText(this, GAME_WIDTH / 2, 14, name, { size: 16, hud: true }));
+    // Под названием: внизу слева — быстрые слоты.
+    const hint = addText(this, GAME_WIDTH / 2, 36, '', {
       color: COLORS.textDim,
       hud: true,
     });
-    bindDeviceText(
+    bindFadingHint(
       this,
       hint,
       () =>

@@ -32,7 +32,12 @@ export const COLORS = {
   chestEmpty: 0x3a2a1a,
   barBackground: 0x0b0908,
   hp: 0xb03a2e,
+  hpTrail: 0xe8d0b0,
   stamina: 0x5f9e4a,
+  mana: 0x4a6ab0,
+  infection: 0x8a4a8a,
+  thresholdTick: 0xc9c2b0,
+  energy: 0xd9a441,
   hudBackground: 'rgba(11, 9, 8, 0.75)',
 } as const;
 
