@@ -1,0 +1,169 @@
+import Phaser from 'phaser';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { checkCraft, countIn, craft } from '../crafting/craft.ts';
+import type { Recipe } from '../crafting/recipes.ts';
+import { input } from '../input/index.ts';
+import { item } from '../items/catalog.ts';
+import { itemStats } from '../items/describe.ts';
+import { session } from '../state/session.ts';
+import { bindDeviceText } from '../ui/hint.ts';
+import { addText } from '../ui/text.ts';
+import { SceneKey } from './keys.ts';
+
+const LIST_X = 16;
+const LIST_Y = 44;
+const ROW = 15;
+const DETAIL_X = 200;
+
+export interface WorkbenchSceneData {
+  title: string;
+  recipes: Recipe[];
+  /** Уровень станка: рецепты выше — закрыты (улучшения — T-302). */
+  tier: number;
+}
+
+/**
+ * Окно станка (верстак; позже — кухня, печь, алтарь): список рецептов, ингредиенты «есть/нужно», крафт.
+ * Ингредиенты — сначала из сейфа, потом из инвентаря; результат — в инвентарь, нет места — в сейф.
+ */
+export class WorkbenchScene extends Phaser.Scene {
+  private data_!: WorkbenchSceneData;
+  private cursor = 0;
+  private g!: Phaser.GameObjects.Graphics;
+  private rows: Phaser.GameObjects.Text[] = [];
+  private detailName!: Phaser.GameObjects.Text;
+  private detailStats!: Phaser.GameObjects.Text;
+  private ingredients!: Phaser.GameObjects.Text;
+  private status!: Phaser.GameObjects.Text;
+
+  constructor() {
+    super(SceneKey.Workbench);
+  }
+
+  init(data: WorkbenchSceneData): void {
+    this.data_ = data;
+  }
+
+  create(): void {
+    session.modalOpen = true;
+    this.cursor = 0;
+    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 0.96).setOrigin(0);
+    this.g = this.add.graphics();
+    const left = { originX: 0 };
+
+    addText(this, LIST_X, 14, this.data_.title, { ...left, size: 16 });
+    addText(this, LIST_X, LIST_Y - 12, 'Рецепты', { ...left, color: COLORS.textDim });
+    this.rows = this.data_.recipes.map((_, i) =>
+      addText(this, LIST_X + 4, LIST_Y + i * ROW, '', left)
+        .setInteractive({ useHandCursor: true })
+        .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
+          // Первый клик выбирает, повторный — крафтит.
+          if (this.cursor === i) this.craftSelected();
+          else this.cursor = i;
+        }),
+    );
+
+    this.detailName = addText(this, DETAIL_X, LIST_Y, '', { ...left, size: 16 });
+    this.detailStats = addText(this, DETAIL_X, LIST_Y + 16, '', { ...left, color: COLORS.accent });
+    addText(this, DETAIL_X, LIST_Y + 34, 'Нужно (есть / нужно):', {
+      ...left,
+      color: COLORS.textDim,
+    });
+    this.ingredients = addText(this, DETAIL_X, LIST_Y + 46, '', left)
+      .setOrigin(0, 0)
+      .setLineSpacing(3);
+    this.status = addText(this, LIST_X, GAME_HEIGHT - 32, '', { ...left, color: COLORS.textDim });
+
+    const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', { color: COLORS.textDim });
+    bindDeviceText(
+      this,
+      hint,
+      () =>
+        `${input.label('confirm')}/клик — создать   ${input.label('back')} — закрыть   ` +
+        'ингредиенты — из сейфа и инвентаря',
+    );
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      session.modalOpen = false;
+      session.persist();
+    });
+    this.render();
+  }
+
+  update(): void {
+    if (input.justPressed('back') || input.justPressed('inventory')) {
+      input.consume('back', 'inventory', 'pause', 'interact');
+      this.scene.stop();
+      return;
+    }
+    const n = this.data_.recipes.length;
+    if (input.justPressed('moveUp')) this.cursor = (this.cursor - 1 + n) % n;
+    if (input.justPressed('moveDown')) this.cursor = (this.cursor + 1) % n;
+    if (input.justPressed('confirm')) this.craftSelected();
+    this.render();
+  }
+
+  private stores() {
+    return {
+      sources: [session.safe, session.inventory],
+      outputs: [session.inventory, session.safe],
+    };
+  }
+
+  private craftSelected(): void {
+    const recipe = this.data_.recipes[this.cursor];
+    if (!recipe) return;
+    const { sources, outputs } = this.stores();
+    const check = checkCraft(recipe, sources, outputs, this.data_.tier);
+    if (!check.ok) {
+      this.status.setText(
+        check.reason === 'tier'
+          ? `Нужен станок уровня ${check.needTier}`
+          : check.reason === 'noSpace'
+            ? 'Некуда положить: освободите место в инвентаре или сейфе'
+            : `Не хватает: ${check.missing.map((m) => `${item(m.item).name} ×${m.count}`).join(', ')}`,
+      );
+      return;
+    }
+    craft(recipe, sources, outputs, this.data_.tier);
+    const inInventory = session.inventory.count(recipe.output) > 0;
+    this.status.setText(
+      `Создано: ${item(recipe.output).name}${recipe.count > 1 ? ` ×${recipe.count}` : ''}` +
+        (inInventory ? '' : ' (в сейфе)'),
+    );
+  }
+
+  private render(): void {
+    const { sources, outputs } = this.stores();
+    const tier = this.data_.tier;
+    this.g.clear();
+    this.data_.recipes.forEach((recipe, i) => {
+      const row = this.rows[i];
+      if (!row) return;
+      const check = checkCraft(recipe, sources, outputs, tier);
+      const selected = i === this.cursor;
+      if (selected)
+        this.g.fillStyle(COLORS.swingHeavy, 0.15).fillRect(LIST_X, LIST_Y + i * ROW - 7, 170, 14);
+      const lock = recipe.tier > tier ? `  [ур. ${recipe.tier}]` : '';
+      row
+        .setText(`${item(recipe.output).name}${lock}`)
+        .setColor(check.ok ? (selected ? COLORS.accent : COLORS.text) : COLORS.textDim);
+    });
+
+    const recipe = this.data_.recipes[this.cursor];
+    if (!recipe) return;
+    const def = item(recipe.output);
+    this.detailName.setText(def.name + (recipe.count > 1 ? ` ×${recipe.count}` : ''));
+    this.detailStats.setText(
+      recipe.tier > tier ? `${itemStats(def)} · нужен станок ур. ${recipe.tier}` : itemStats(def),
+    );
+    this.ingredients.setText(
+      recipe.ingredients
+        .map((ing) => {
+          const have = countIn(sources, ing.item);
+          return `${have >= ing.count ? '✓' : '✗'} ${item(ing.item).name}  ${have} / ${ing.count}`;
+        })
+        .join('\n'),
+    );
+  }
+}

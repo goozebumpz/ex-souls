@@ -1,0 +1,79 @@
+import type { ItemId } from '../items/catalog.ts';
+
+export interface Ingredient {
+  item: ItemId;
+  count: number;
+}
+
+export interface Recipe {
+  /** Что получается. */
+  output: ItemId;
+  count: number;
+  ingredients: Ingredient[];
+  /** Нужный уровень станка (улучшения дома — T-302). */
+  tier: number;
+}
+
+/**
+ * Рецепты верстака (PRD §7.1: оружие, броня, противоядия). Позже — из конфига сервера (T-604),
+ * изучение рецептов из лута и свитков (PRD §8).
+ */
+export const WORKBENCH_RECIPES = {
+  antidote: {
+    output: 'antidote',
+    count: 1,
+    // Лор: «чистая соль и зола» — трава и пепел от дерева.
+    ingredients: [
+      { item: 'herb', count: 2 },
+      { item: 'wood', count: 1 },
+    ],
+    tier: 1,
+  },
+  forester_axe: {
+    output: 'forester_axe',
+    count: 1,
+    ingredients: [
+      { item: 'wood', count: 4 },
+      { item: 'iron_ore', count: 3 },
+    ],
+    tier: 1,
+  },
+  forester_jacket: {
+    output: 'forester_jacket',
+    count: 1,
+    ingredients: [
+      { item: 'cloth', count: 3 },
+      { item: 'wood', count: 1 },
+    ],
+    tier: 1,
+  },
+  padded_coat: {
+    output: 'padded_coat',
+    count: 1,
+    ingredients: [
+      { item: 'cloth', count: 6 },
+      { item: 'herb', count: 2 },
+    ],
+    tier: 1,
+  },
+  iron_cleaver: {
+    output: 'iron_cleaver',
+    count: 1,
+    ingredients: [
+      { item: 'iron_ingot', count: 4 },
+      { item: 'wood', count: 2 },
+    ],
+    tier: 2,
+  },
+  iron_mail: {
+    output: 'iron_mail',
+    count: 1,
+    ingredients: [
+      { item: 'iron_ingot', count: 6 },
+      { item: 'cloth', count: 3 },
+    ],
+    tier: 2,
+  },
+} satisfies Record<string, Recipe>;
+
+export type WorkbenchRecipeId = keyof typeof WORKBENCH_RECIPES;

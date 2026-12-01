@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { WORKBENCH_RECIPES } from '../crafting/recipes.ts';
 import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../death/corpse.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
@@ -13,6 +14,7 @@ import { Projectile } from '../entities/Projectile.ts';
 import { ResourceNodeView } from '../entities/ResourceNodeView.ts';
 import { SafeView } from '../entities/SafeView.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
+import { StationView } from '../entities/StationView.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { isResourceKind } from '../home/config.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
@@ -95,10 +97,23 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const safes = this.world.safes.map(
       (p) => new SafeView(this, p.x, p.y, () => this.openStorage()),
     );
-    this.actionables = [...this.nodes, ...safes];
+    const benches = this.world.workbenches.map(
+      (p) =>
+        new StationView(this, p.x, p.y, 'верстак', COLORS.workbench, COLORS.workbenchTop, () =>
+          this.openWorkbench(),
+        ),
+    );
+    this.actionables = [...this.nodes, ...safes, ...benches];
     this.spawnCorpse();
     this.dying = false;
-    const obstacles = [...dummies, ...this.sparrings, ...chests, ...this.nodes, ...safes];
+    const obstacles = [
+      ...dummies,
+      ...this.sparrings,
+      ...chests,
+      ...this.nodes,
+      ...safes,
+      ...benches,
+    ];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
@@ -117,6 +132,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Inventory);
       this.scene.stop(SceneKey.Loot);
       this.scene.stop(SceneKey.Storage);
+      this.scene.stop(SceneKey.Workbench);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
       session.persist();
@@ -340,6 +356,16 @@ export abstract class ExplorationScene extends Phaser.Scene {
       });
     }
     return best;
+  }
+
+  /** Верстак. Уровень станка — 1, пока нет улучшений дома (T-302). */
+  private openWorkbench(): void {
+    session.modalOpen = true;
+    this.scene.launch(SceneKey.Workbench, {
+      title: 'Верстак',
+      recipes: Object.values(WORKBENCH_RECIPES),
+      tier: 1,
+    });
   }
 
   private openStorage(): void {

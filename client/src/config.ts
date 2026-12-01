@@ -28,6 +28,8 @@ export const COLORS = {
   useRing: 0x7fc06a,
   chest: 0x8a5a2a,
   safe: 0x4a4a52,
+  workbench: 0x6a4a2a,
+  workbenchTop: 0x9a7a5a,
   safeBand: 0x8a8a92,
   chestLid: 0xd9a441,
   chestOpened: 0x5a3a1a,

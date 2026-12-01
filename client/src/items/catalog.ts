@@ -49,6 +49,16 @@ export const ITEMS = {
     glyph: 'Ст',
     damage: 14,
   },
+  iron_cleaver: {
+    kind: 'weapon',
+    name: 'Перекованный тесак',
+    description:
+      'Старый тесак, перекованный на новую злость. Держит заточку дольше, чем хозяин — надежду.',
+    stack: 1,
+    color: 0xb0b0c0,
+    glyph: 'ПТ',
+    damage: 16,
+  },
   forester_jacket: {
     kind: 'armor',
     name: 'Куртка лесника',
@@ -57,6 +67,24 @@ export const ITEMS = {
     color: 0x6a5a3a,
     glyph: 'К',
     reduction: 0.1,
+  },
+  padded_coat: {
+    kind: 'armor',
+    name: 'Стёганка',
+    description: 'Слои ткани, прошитые суровой ниткой. Зубы вязнут, когти скользят.',
+    stack: 1,
+    color: 0x8a7a5a,
+    glyph: 'Сг',
+    reduction: 0.18,
+  },
+  iron_mail: {
+    kind: 'armor',
+    name: 'Кольчуга',
+    description: 'Тяжёлая и холодная. Тлен не прокусит железо — только то, что под ним.',
+    stack: 1,
+    color: 0x7a7a8a,
+    glyph: 'Кч',
+    reduction: 0.28,
   },
   plantain_draught: {
     kind: 'consumable',
@@ -118,6 +146,14 @@ export const ITEMS = {
     stack: 1,
     color: 0xc0a050,
     glyph: 'Кл',
+  },
+  iron_ingot: {
+    kind: 'resource',
+    name: 'Слиток железа',
+    description: 'Руда, прошедшая через печь. Из неё — оружие и броня получше.',
+    stack: MAX_STACK,
+    color: 0x9a9aa8,
+    glyph: 'Сл',
   },
   herb: {
     kind: 'resource',
