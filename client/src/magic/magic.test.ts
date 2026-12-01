@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { checkCraft, craft } from '../crafting/craft.ts';
+import { WORKBENCH_RECIPES } from '../crafting/recipes.ts';
+import { item } from '../items/catalog.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
 import { RuneCaster } from './RuneCaster.ts';
-import { SPELLS } from './spells.ts';
+import { MAX_RUNE_RANK, SPELLS, spellEffect } from './spells.ts';
 
 const COST = SPELLS.purify.manaCost;
 const CD = SPELLS.purify.cooldownMs;
@@ -54,5 +57,48 @@ describe('Equipment: руны', () => {
     expect(e.unequipRune(1, inv)).toBe(true);
     expect(e.runes[1]).toBeNull();
     expect(inv.count('rune_purify')).toBe(1);
+  });
+});
+
+describe('Ранги рун (T-403)', () => {
+  it('сила растёт с рангом, мана и откат — нет', () => {
+    expect(spellEffect('purify', 1)).toEqual({ kind: 'cureInfection', amount: 25 });
+    expect(spellEffect('purify', 2).amount).toBe(35);
+    expect(spellEffect('purify', 3).amount).toBe(45);
+    expect(spellEffect('ward', 3)).toEqual({ kind: 'ward', amount: 54, durationMs: 8000 });
+    // Ранг за пределами — обрезается.
+    expect(spellEffect('mend', MAX_RUNE_RANK + 1)).toEqual(spellEffect('mend', MAX_RUNE_RANK));
+  });
+
+  it('руна ранга: то же заклинание, ранг в слоте', () => {
+    const def = item('rune_mend_3');
+    expect(def.kind === 'rune' && def.spell === 'mend' && def.rank === 3).toBe(true);
+    expect(def.name).toBe('Руна исцеления III');
+    const e = new Equipment();
+    e.runes[0] = 'rune_mend_3';
+    expect(e.spellIn(0)).toBe('mend');
+    expect(e.runeRank(0)).toBe(3);
+    expect(e.runeRank(1)).toBe(0);
+  });
+
+  it('улучшение: руна + ресурсы → следующий ранг; ранг 3 — верстак ур. 2', () => {
+    const safe = new Inventory(10);
+    safe.add('rune_ward', 1);
+    safe.add('iron_ingot', 6);
+    safe.add('herb', 9);
+    const inv = new Inventory(5);
+    const up2 = WORKBENCH_RECIPES.rune_ward_2;
+    const up3 = WORKBENCH_RECIPES.rune_ward_3;
+    expect(craft(up2, [safe, inv], [inv, safe], 1)).toBe(true);
+    expect(safe.count('rune_ward')).toBe(0);
+    expect(inv.count('rune_ward_2')).toBe(1);
+    expect(checkCraft(up3, [safe, inv], [inv, safe], 1)).toEqual({
+      ok: false,
+      reason: 'tier',
+      needTier: 2,
+    });
+    expect(craft(up3, [safe, inv], [inv, safe], 2)).toBe(true);
+    expect(inv.count('rune_ward_2')).toBe(0);
+    expect(inv.count('rune_ward_3')).toBe(1);
   });
 });

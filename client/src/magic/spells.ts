@@ -20,8 +20,8 @@ export interface SpellConfig {
 }
 
 /**
- * Заклинания рун: школа Очищения (PRD §8, T-402). Позже — ранги рун (T-403), школы Огня и Тьмы
- * (T-404), баланс из админки (T-704).
+ * Заклинания рун: школа Очищения (PRD §8, T-402); сила — ранга 1, см. `spellEffect`. Позже — школы
+ * Огня и Тьмы (T-404), баланс из админки (T-704).
  */
 export const SPELLS = {
   purify: {
@@ -52,9 +52,22 @@ export const SPELLS = {
 
 export type SpellId = keyof typeof SPELLS;
 
-export function describeSpell(id: SpellId): string {
+/** Ранги рун (T-403): руна ранга 2 и 3 — отдельный предмет, улучшается крафтом из предыдущего. */
+export const MAX_RUNE_RANK = 3;
+
+/** Множитель силы эффекта по рангу; мана и откат от ранга не зависят. */
+export const RANK_POWER = [1, 1.4, 1.8] as const;
+
+/** Эффект заклинания с учётом ранга руны: растёт сила (сколько снять, вылечить, поглотить). */
+export function spellEffect(id: SpellId, rank = 1): SpellEffect {
+  const base: SpellEffect = SPELLS[id].effect;
+  const power = RANK_POWER[Math.min(Math.max(rank, 1), MAX_RUNE_RANK) - 1] ?? 1;
+  return { ...base, amount: Math.round(base.amount * power) };
+}
+
+export function describeSpell(id: SpellId, rank = 1): string {
   const s: SpellConfig = SPELLS[id];
-  const e = s.effect;
+  const e = spellEffect(id, rank);
   const what =
     e.kind === 'cureInfection'
       ? `−${e.amount} заражения`

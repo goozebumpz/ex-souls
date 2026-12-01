@@ -29,7 +29,7 @@ export function itemStats(def: ItemDef): string {
     case 'resource':
       return 'Ресурс · для крафта дома';
     case 'rune':
-      return `Руна · ${describeSpell(def.spell)}`;
+      return `Руна · ранг ${def.rank} · ${describeSpell(def.spell, def.rank)}`;
     case 'key':
       return 'Ключ · открывает локацию';
     case 'lore':

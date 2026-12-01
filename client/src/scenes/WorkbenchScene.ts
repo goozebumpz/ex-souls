@@ -16,6 +16,10 @@ const LIST_X = 16;
 const LIST_Y = 44;
 const ROW = 15;
 const DETAIL_X = 200;
+/** Сколько строк рецептов видно; длинный список прокручивается за курсором. */
+const VISIBLE_ROWS = 12;
+/** Цвет стрелок прокрутки — как приглушённый текст. */
+const SCROLL_MARK = 0x7a7366;
 
 export interface WorkbenchSceneData {
   title: string;
@@ -31,11 +35,14 @@ export interface WorkbenchSceneData {
 export class WorkbenchScene extends Phaser.Scene {
   private data_!: WorkbenchSceneData;
   private cursor = 0;
+  /** Первый видимый рецепт. */
+  private top = 0;
   private g!: Phaser.GameObjects.Graphics;
   private rows: Phaser.GameObjects.Text[] = [];
   private detailName!: Phaser.GameObjects.Text;
   private detailStats!: Phaser.GameObjects.Text;
   private ingredients!: Phaser.GameObjects.Text;
+  private needLabel!: Phaser.GameObjects.Text;
   private status!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
 
@@ -55,6 +62,7 @@ export class WorkbenchScene extends Phaser.Scene {
   create(): void {
     session.modalOpen = true;
     this.cursor = 0;
+    this.top = 0;
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 0.96).setOrigin(0);
     this.g = this.add.graphics();
     const left = { originX: 0 };
@@ -64,19 +72,30 @@ export class WorkbenchScene extends Phaser.Scene {
       .setAlign('right')
       .setWordWrapWidth(260);
     addText(this, LIST_X, LIST_Y - 12, 'Рецепты', { ...left, color: COLORS.textDim });
-    this.rows = this.data_.recipes.map((_, i) =>
-      addText(this, LIST_X + 4, LIST_Y + i * ROW, '', left)
+    const visible = Math.min(VISIBLE_ROWS, this.data_.recipes.length);
+    this.rows = Array.from({ length: visible }, (_, r) =>
+      addText(this, LIST_X + 4, LIST_Y + r * ROW, '', left)
         .setInteractive({ useHandCursor: true })
         .on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => {
           // Первый клик выбирает, повторный — крафтит.
+          const i = this.top + r;
           if (this.cursor === i) this.craftSelected();
           else this.cursor = i;
         }),
     );
+    this.input.on(
+      Phaser.Input.Events.POINTER_WHEEL,
+      (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+        const n = this.data_.recipes.length;
+        this.cursor = Math.min(n - 1, Math.max(0, this.cursor + Math.sign(dy)));
+      },
+    );
 
     this.detailName = addText(this, DETAIL_X, LIST_Y, '', { ...left, size: 16 });
-    this.detailStats = addText(this, DETAIL_X, LIST_Y + 16, '', { ...left, color: COLORS.accent });
-    addText(this, DETAIL_X, LIST_Y + 34, 'Нужно (есть / нужно):', {
+    this.detailStats = addText(this, DETAIL_X, LIST_Y + 12, '', { ...left, color: COLORS.accent })
+      .setOrigin(0, 0)
+      .setWordWrapWidth(GAME_WIDTH - DETAIL_X - 16);
+    this.needLabel = addText(this, DETAIL_X, LIST_Y + 34, 'Нужно (есть / нужно):', {
       ...left,
       color: COLORS.textDim,
     });
@@ -148,7 +167,10 @@ export class WorkbenchScene extends Phaser.Scene {
           ? `Нужен станок уровня ${check.needTier}`
           : check.reason === 'noSpace'
             ? 'Некуда положить: освободите место в инвентаре или сейфе'
-            : `Не хватает: ${check.missing.map((m) => `${item(m.item).name} ×${m.count}`).join(', ')}`,
+            : `Не хватает: ${check.missing.map((m) => `${item(m.item).name} ×${m.count}`).join(', ')}` +
+              (check.missing.some((m) => session.equipment.runes.includes(m.item))
+                ? ' (надетую руну снимите в инвентаре)'
+                : ''),
       );
       return;
     }
@@ -170,18 +192,30 @@ export class WorkbenchScene extends Phaser.Scene {
         ? `Уровень ${tier} → ${tier + 1}: ${next.effect}\nЦена: ${formatCost(next.cost, (id) => item(id).name)}`
         : `Уровень ${tier} (максимум)`,
     );
-    this.data_.recipes.forEach((recipe, i) => {
-      const row = this.rows[i];
-      if (!row) return;
+    const n = this.data_.recipes.length;
+    const visible = this.rows.length;
+    // Курсор всегда в видимом окне списка.
+    this.top = Math.min(Math.max(this.top, this.cursor - visible + 1), this.cursor, n - visible);
+    this.rows.forEach((row, r) => {
+      const i = this.top + r;
+      const recipe = this.data_.recipes[i];
+      if (!recipe) return;
       const check = checkCraft(recipe, sources, outputs, tier);
       const selected = i === this.cursor;
       if (selected)
-        this.g.fillStyle(COLORS.swingHeavy, 0.15).fillRect(LIST_X, LIST_Y + i * ROW - 7, 170, 14);
+        this.g.fillStyle(COLORS.swingHeavy, 0.15).fillRect(LIST_X, LIST_Y + r * ROW - 7, 170, 14);
       const lock = recipe.tier > tier ? `  [ур. ${recipe.tier}]` : '';
       row
         .setText(`${item(recipe.output).name}${lock}`)
         .setColor(check.ok ? (selected ? COLORS.accent : COLORS.text) : COLORS.textDim);
     });
+
+    // Есть ещё рецепты выше/ниже — треугольники у края списка.
+    this.g.fillStyle(SCROLL_MARK, 1);
+    const ax = LIST_X + 176;
+    if (this.top > 0) this.g.fillTriangle(ax - 4, LIST_Y - 4, ax + 4, LIST_Y - 4, ax, LIST_Y - 9);
+    const bottom = LIST_Y + (visible - 1) * ROW + 4;
+    if (this.top + visible < n) this.g.fillTriangle(ax - 4, bottom, ax + 4, bottom, ax, bottom + 5);
 
     const recipe = this.data_.recipes[this.cursor];
     if (!recipe) return;
@@ -190,6 +224,10 @@ export class WorkbenchScene extends Phaser.Scene {
     this.detailStats.setText(
       recipe.tier > tier ? `${itemStats(def)} · нужен станок ур. ${recipe.tier}` : itemStats(def),
     );
+    // Свойства бывают в две строки (руны): «Нужно» — сразу под ними.
+    const needY = this.detailStats.y + this.detailStats.height + 12;
+    this.needLabel.setY(needY);
+    this.ingredients.setY(needY + 12);
     this.ingredients.setText(
       recipe.ingredients
         .map((ing) => {

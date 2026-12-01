@@ -34,7 +34,54 @@ export type ItemDef =
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
   | (ItemBase & { kind: 'key' })
   /** Руна: надевается в слот рун и даёт заклинание (PRD §8). */
-  | (ItemBase & { kind: 'rune'; spell: SpellId });
+  | (ItemBase & { kind: 'rune'; spell: SpellId /** 1…MAX_RUNE_RANK (T-403). */; rank: number });
+
+type RuneDef = Extract<ItemDef, { kind: 'rune' }>;
+
+const RANK_SUFFIX = ['', ' II', ' III'];
+
+/** Руна ранга 2–3 (T-403): то же заклинание, сильнее; получается улучшением на верстаке. */
+function rankedRune(base: RuneDef, rank: number): RuneDef {
+  return {
+    ...base,
+    rank,
+    name: `${base.name}${RANK_SUFFIX[rank - 1] ?? ''}`,
+    glyph: `${base.glyph}${rank}`,
+  };
+}
+
+const RUNE_PURIFY: RuneDef = {
+  kind: 'rune',
+  name: 'Руна очищения',
+  description: 'Гладкий белый камень с выжженным знаком. Тлен отступает от того, кто держит его.',
+  stack: 1,
+  color: 0xd9e0f0,
+  glyph: 'РО',
+  spell: 'purify',
+  rank: 1,
+};
+
+const RUNE_MEND: RuneDef = {
+  kind: 'rune',
+  name: 'Руна исцеления',
+  description: 'Тёплая, как ладонь на лбу больного. Затягивает раны быстрее отвара.',
+  stack: 1,
+  color: 0x9fd98a,
+  glyph: 'РИ',
+  spell: 'mend',
+  rank: 1,
+};
+
+const RUNE_WARD: RuneDef = {
+  kind: 'rune',
+  name: 'Руна оберега',
+  description: 'Знак круга, вырезанный на кости. Удар вязнет в воздухе, не дойдя до кожи.',
+  stack: 1,
+  color: 0x8fb3d9,
+  glyph: 'РБ',
+  spell: 'ward',
+  rank: 1,
+};
 
 /**
  * Предметы MVP. Позже — схема в shared/ (T-004) и конфиг с сервера (T-604).
@@ -186,33 +233,15 @@ export const ITEMS = {
     color: 0xc0a050,
     glyph: 'Кл',
   },
-  rune_purify: {
-    kind: 'rune',
-    name: 'Руна очищения',
-    description: 'Гладкий белый камень с выжженным знаком. Тлен отступает от того, кто держит его.',
-    stack: 1,
-    color: 0xd9e0f0,
-    glyph: 'РО',
-    spell: 'purify',
-  },
-  rune_mend: {
-    kind: 'rune',
-    name: 'Руна исцеления',
-    description: 'Тёплая, как ладонь на лбу больного. Затягивает раны быстрее отвара.',
-    stack: 1,
-    color: 0x9fd98a,
-    glyph: 'РИ',
-    spell: 'mend',
-  },
-  rune_ward: {
-    kind: 'rune',
-    name: 'Руна оберега',
-    description: 'Знак круга, вырезанный на кости. Удар вязнет в воздухе, не дойдя до кожи.',
-    stack: 1,
-    color: 0x8fb3d9,
-    glyph: 'РБ',
-    spell: 'ward',
-  },
+  rune_purify: RUNE_PURIFY,
+  rune_purify_2: rankedRune(RUNE_PURIFY, 2),
+  rune_purify_3: rankedRune(RUNE_PURIFY, 3),
+  rune_mend: RUNE_MEND,
+  rune_mend_2: rankedRune(RUNE_MEND, 2),
+  rune_mend_3: rankedRune(RUNE_MEND, 3),
+  rune_ward: RUNE_WARD,
+  rune_ward_2: rankedRune(RUNE_WARD, 2),
+  rune_ward_3: rankedRune(RUNE_WARD, 3),
   mana_draught: {
     kind: 'consumable',
     name: 'Настой синецвета',

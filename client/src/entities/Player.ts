@@ -7,7 +7,7 @@ import type { Action } from '../input/index.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
 import { RuneCaster } from '../magic/RuneCaster.ts';
-import { SPELLS, type SpellId } from '../magic/spells.ts';
+import { SPELLS, type SpellId, spellEffect } from '../magic/spells.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';
@@ -190,11 +190,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return;
     }
     // Каст — как питьё: персонаж занят, перекат и удар недоступны; мана тратится по завершении.
-    this.combat.startUse(SPELLS[check.spell].castMs, () => this.applySpell(slot, check.spell));
+    // Ранг запоминаем на старте каста: сила — у той руны, что была в слоте.
+    const rank = session.equipment.runeRank(slot);
+    this.combat.startUse(SPELLS[check.spell].castMs, () =>
+      this.applySpell(slot, check.spell, rank),
+    );
   }
 
-  private applySpell(slot: number, spell: SpellId): void {
+  private applySpell(slot: number, spell: SpellId, rank: number): void {
     const cfg = SPELLS[spell];
+    const effect = spellEffect(spell, rank);
     const now = this.scene.time.now;
     if (!this.runeCaster.check(slot, spell, session.mana.current, now).ok) return;
     session.mana.add(-cfg.manaCost);
@@ -208,10 +213,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       duration: 400,
       onComplete: () => ring.destroy(),
     });
-    switch (cfg.effect.kind) {
+    switch (effect.kind) {
       case 'cureInfection': {
         const before = session.infection.current;
-        session.infection.reduce(cfg.effect.amount);
+        session.infection.reduce(effect.amount);
         const cured = Math.round(before - session.infection.current);
         floatText(this.scene, this.x, this.y - 12, cured > 0 ? `−${cured} Тлен` : 'Тлена нет', {
           color: COLORS.heal,
@@ -220,13 +225,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
       case 'heal': {
         const before = this.health.current;
-        this.health.heal(cfg.effect.amount);
+        this.health.heal(effect.amount);
         const healed = Math.round(this.health.current - before);
         floatText(this.scene, this.x, this.y - 12, `+${healed}`, { color: COLORS.heal });
         return;
       }
       case 'ward':
-        this.combat.applyWard(cfg.effect.amount, cfg.effect.durationMs);
+        this.combat.applyWard(effect.amount, effect.durationMs);
         floatText(this.scene, this.x, this.y - 12, 'оберег', { color: COLORS.manaText });
         return;
     }

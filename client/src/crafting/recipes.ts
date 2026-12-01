@@ -10,6 +10,29 @@ export function formatCost(cost: Ingredient[], nameOf: (id: ItemId) => string): 
   return cost.map((c) => `${nameOf(c.item).toLowerCase()} ${c.count}`).join(', ');
 }
 
+/**
+ * Улучшение руны (T-403, PRD §8): руна предыдущего ранга + ресурсы → руна следующего ранга.
+ * Ранг 3 — на верстаке ур. 2. Позже — на алтаре (T-308) и с эссенциями боссов (T-504).
+ */
+function runeUpgrade(from: ItemId, to: ItemId, rank: 2 | 3): Recipe {
+  const cost = RUNE_UPGRADE_COST[rank];
+  return {
+    output: to,
+    count: 1,
+    ingredients: [
+      { item: from, count: 1 },
+      { item: 'iron_ingot', count: cost.iron },
+      { item: 'herb', count: cost.herb },
+    ],
+    tier: rank - 1,
+  };
+}
+
+const RUNE_UPGRADE_COST = {
+  2: { iron: 2, herb: 3 },
+  3: { iron: 4, herb: 6 },
+};
+
 export interface Recipe {
   /** Что получается. */
   output: ItemId;
@@ -89,6 +112,12 @@ export const WORKBENCH_RECIPES = {
     ],
     tier: 2,
   },
+  rune_purify_2: runeUpgrade('rune_purify', 'rune_purify_2', 2),
+  rune_purify_3: runeUpgrade('rune_purify_2', 'rune_purify_3', 3),
+  rune_mend_2: runeUpgrade('rune_mend', 'rune_mend_2', 2),
+  rune_mend_3: runeUpgrade('rune_mend_2', 'rune_mend_3', 3),
+  rune_ward_2: runeUpgrade('rune_ward', 'rune_ward_2', 2),
+  rune_ward_3: runeUpgrade('rune_ward_2', 'rune_ward_3', 3),
 } satisfies Record<string, Recipe>;
 
 export type WorkbenchRecipeId = keyof typeof WORKBENCH_RECIPES;

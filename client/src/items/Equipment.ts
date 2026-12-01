@@ -31,6 +31,14 @@ export class Equipment {
     return def.kind === 'rune' ? def.spell : null;
   }
 
+  /** Ранг руны в слоте (0 — слот пуст). */
+  runeRank(slot: number): number {
+    const id = this.runes[slot];
+    if (!id) return 0;
+    const def = item(id);
+    return def.kind === 'rune' ? def.rank : 0;
+  }
+
   /**
    * Надевает предмет из слота инвентаря; снятое кладётся на его место. Руна встаёт в свободный
    * слот рун, а если оба заняты — в первый. false — предмет не надевается.
