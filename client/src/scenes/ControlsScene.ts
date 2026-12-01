@@ -9,9 +9,9 @@ import { fadeIn, fadeToScene } from './transition.ts';
 const COL_NAME = 28;
 const COL_KEYBOARD = 250;
 const COL_GAMEPAD = 380;
-const ROW_TOP = 42;
+const ROW_TOP = 40;
 /** Плотные строки: все действия помещаются на экран 270 px. */
-const ROW_STEP = 10;
+const ROW_STEP = 9;
 
 interface Row {
   action: Action | 'reset';

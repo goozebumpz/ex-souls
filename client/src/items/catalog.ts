@@ -1,4 +1,5 @@
 import type { BuffKind } from '../food/FoodBuff.ts';
+import type { SpellId } from '../magic/spells.ts';
 
 /** Максимум в одной стопке инвентаря вылазки (PRD §10). */
 export const MAX_STACK = 20;
@@ -7,7 +8,7 @@ export type ConsumableEffect =
   | { kind: 'heal'; amount: number }
   /** Снижает заражение (T-203/T-204). */
   | { kind: 'cureInfection'; amount: number }
-  /** Восстанавливает ману (T-401). */
+  /** Восстанавливает ману (настой синецвета). */
   | { kind: 'restoreMana'; amount: number }
   /** Еда с кухни (T-306): энергия и, возможно, баф на время. */
   | { kind: 'food'; energy: number; buff?: { kind: BuffKind; durationMs: number } };
@@ -31,7 +32,9 @@ export type ItemDef =
   /** Лорный предмет: ничего не делает, рассказывает историю (PRD §11). */
   | (ItemBase & { kind: 'lore' })
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
-  | (ItemBase & { kind: 'key' });
+  | (ItemBase & { kind: 'key' })
+  /** Руна: надевается в слот рун и даёт заклинание (PRD §8). */
+  | (ItemBase & { kind: 'rune'; spell: SpellId });
 
 /**
  * Предметы MVP. Позже — схема в shared/ (T-004) и конфиг с сервера (T-604).
@@ -182,6 +185,25 @@ export const ITEMS = {
     stack: 1,
     color: 0xc0a050,
     glyph: 'Кл',
+  },
+  rune_purify: {
+    kind: 'rune',
+    name: 'Руна очищения',
+    description: 'Гладкий белый камень с выжженным знаком. Тлен отступает от того, кто держит его.',
+    stack: 1,
+    color: 0xd9e0f0,
+    glyph: 'РО',
+    spell: 'purify',
+  },
+  mana_draught: {
+    kind: 'consumable',
+    name: 'Настой синецвета',
+    description: 'Холодный и горький. Возвращает силы, которыми зажигают руны.',
+    stack: 10,
+    color: 0x4a6ab0,
+    glyph: 'Н',
+    effect: { kind: 'restoreMana', amount: 25 },
+    useMs: 700,
   },
   crypt_seal: {
     kind: 'key',

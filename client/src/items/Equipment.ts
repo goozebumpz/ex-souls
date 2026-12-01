@@ -1,12 +1,15 @@
+import { RUNE_SLOTS } from '../magic/RuneCaster.ts';
+import type { SpellId } from '../magic/spells.ts';
 import { type ItemId, item } from './catalog.ts';
 import type { Inventory } from './Inventory.ts';
 
 export type EquipSlot = 'weapon' | 'armor';
 
-/** Экипировка: сохраняется при смерти (PRD §4). Руны — T-401. */
+/** Экипировка: оружие, броня, 2 руны (PRD §8). Сохраняется при смерти (PRD §4). */
 export class Equipment {
   weapon: ItemId | null = null;
   armor: ItemId | null = null;
+  readonly runes: (ItemId | null)[] = Array(RUNE_SLOTS).fill(null);
 
   get weaponDamage(): number | null {
     if (!this.weapon) return null;
@@ -20,11 +23,30 @@ export class Equipment {
     return def.kind === 'armor' ? def.reduction : 0;
   }
 
-  /** Надевает предмет из слота инвентаря; снятое кладётся на его место. false — предмет не надевается. */
+  /** Заклинание руны в слоте (null — слот пуст). */
+  spellIn(slot: number): SpellId | null {
+    const id = this.runes[slot];
+    if (!id) return null;
+    const def = item(id);
+    return def.kind === 'rune' ? def.spell : null;
+  }
+
+  /**
+   * Надевает предмет из слота инвентаря; снятое кладётся на его место. Руна встаёт в свободный
+   * слот рун, а если оба заняты — в первый. false — предмет не надевается.
+   */
   equipFrom(inventory: Inventory, index: number): boolean {
     const stack = inventory.slots[index];
     if (!stack) return false;
     const kind = item(stack.id).kind;
+    if (kind === 'rune') {
+      const free = this.runes.indexOf(null);
+      const slot = free === -1 ? 0 : free;
+      const previous = this.runes[slot] ?? null;
+      this.runes[slot] = stack.id;
+      inventory.slots[index] = previous ? { id: previous, count: 1 } : null;
+      return true;
+    }
     if (kind !== 'weapon' && kind !== 'armor') return false;
     const previous = this[kind];
     this[kind] = stack.id;
@@ -38,6 +60,15 @@ export class Equipment {
     if (!id) return false;
     if (inventory.add(id, 1) > 0) return false;
     this[slot] = null;
+    return true;
+  }
+
+  /** Снимает руну в инвентарь. false — слот пуст или нет места. */
+  unequipRune(slot: number, inventory: Inventory): boolean {
+    const id = this.runes[slot];
+    if (!id) return false;
+    if (inventory.add(id, 1) > 0) return false;
+    this.runes[slot] = null;
     return true;
   }
 }

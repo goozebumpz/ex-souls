@@ -1,4 +1,5 @@
 import { BUFFS } from '../food/FoodBuff.ts';
+import { describeSpell } from '../magic/spells.ts';
 import type { ItemDef } from './catalog.ts';
 
 /** Строка свойств предмета для интерфейса. */
@@ -27,6 +28,8 @@ export function itemStats(def: ItemDef): string {
       break;
     case 'resource':
       return 'Ресурс · для крафта дома';
+    case 'rune':
+      return `Руна · ${describeSpell(def.spell)}`;
     case 'key':
       return 'Ключ · открывает локацию';
     case 'lore':

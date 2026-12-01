@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { ENERGY } from '../energy/Energy.ts';
 import { BUFFS } from '../food/FoodBuff.ts';
+import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
+import { SPELLS } from '../magic/spells.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { formatDuration } from './format.ts';
@@ -16,6 +18,8 @@ export interface HudVitals {
   /** baseMax — максимум без штрафов: «запертая» заражением часть рисуется отдельно. */
   health: { current: number; max: number; baseMax: number; ratio: number };
   stamina: { current: number; max: number; ratio: number };
+  /** Доля оставшегося отката руны в слоте 0…1. */
+  runeCooldown(slot: number): number;
 }
 
 const X = 8;
@@ -29,6 +33,8 @@ const INFECTION_THRESHOLDS = [0.25, 0.5, 0.75];
 const SLOT = 18;
 const SLOT_GAP = 3;
 const SLOTS_Y = GAME_HEIGHT - SLOT - 11;
+/** X слота руны: после 4 быстрых слотов и зазора. */
+const runeX = (i: number) => X + 4 * (SLOT + SLOT_GAP) + 6 + i * (SLOT + SLOT_GAP);
 /** Сколько показывается название выбранного быстрого слота, мс. */
 const SLOT_NAME_MS = 1800;
 
@@ -53,6 +59,8 @@ export class Hud {
   private readonly harvestText: Phaser.GameObjects.Text | null;
   private readonly toastText: Phaser.GameObjects.Text;
   private readonly buffText: Phaser.GameObjects.Text;
+  private readonly runeGlyphs: Phaser.GameObjects.Text[];
+  private readonly runeKeys: Phaser.GameObjects.Text[];
 
   constructor(scene: Phaser.Scene, mode: HudMode) {
     this.mode = mode;
@@ -66,6 +74,13 @@ export class Hud {
     this.slotCounts = session.quick.slots.map((_, i) =>
       // Количество — под ячейкой, чтобы не наезжать на значок.
       fixed(addText(scene, slotX(i) + SLOT / 2, SLOTS_Y + SLOT + 4, '')),
+    );
+    // Руны — справа от быстрых слотов, с отступом.
+    this.runeGlyphs = session.equipment.runes.map((_, i) =>
+      fixed(addText(scene, runeX(i) + SLOT / 2, SLOTS_Y + SLOT / 2 - 1, '')),
+    );
+    this.runeKeys = session.equipment.runes.map((_, i) =>
+      fixed(addText(scene, runeX(i) + SLOT / 2, SLOTS_Y + SLOT + 4, '', { color: COLORS.textDim })),
     );
     this.slotName = fixed(addText(scene, X, SLOTS_Y - 7, '', { originX: 0, color: COLORS.accent }));
 
@@ -128,6 +143,31 @@ export class Hud {
     const buff = session.foodBuff.active(clock.now());
     this.buffText.setText(buff ? `${BUFFS[buff.kind].name} · ${formatDuration(buff.msLeft)}` : '');
     this.drawQuickSlots(dtMs);
+    this.drawRunes(vitals);
+  }
+
+  /** Слоты рун: значок, затемнение отката сверху вниз, тусклый — если не хватает маны. */
+  private drawRunes(vitals: HudVitals): void {
+    const { equipment, mana } = session;
+    equipment.runes.forEach((id, i) => {
+      const x = runeX(i);
+      const spell = equipment.spellIn(i);
+      this.g.fillStyle(COLORS.barBackground, 0.85).fillRect(x, SLOTS_Y, SLOT, SLOT);
+      if (id && spell) {
+        const affordable = mana.current >= SPELLS[spell].manaCost;
+        this.g
+          .fillStyle(item(id).color, affordable ? 1 : 0.3)
+          .fillRect(x + 2, SLOTS_Y + 2, SLOT - 4, SLOT - 4);
+        const cd = vitals.runeCooldown(i);
+        if (cd > 0) {
+          const h = Math.ceil((SLOT - 4) * cd);
+          this.g.fillStyle(COLORS.background, 0.7).fillRect(x + 2, SLOTS_Y + 2, SLOT - 4, h);
+        }
+      }
+      this.g.lineStyle(1, COLORS.mana, 1).strokeRect(x, SLOTS_Y, SLOT, SLOT);
+      this.runeGlyphs[i]?.setText(id ? item(id).glyph : '').setAlpha(id ? 1 : 0.35);
+      this.runeKeys[i]?.setText(input.label(i === 0 ? 'rune1' : 'rune2'));
+    });
   }
 
   private drawInfection(y: number): void {

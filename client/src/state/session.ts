@@ -22,7 +22,7 @@ export class GameSession {
   readonly inventory = new Inventory(20);
   readonly equipment = new Equipment();
   readonly quick = new QuickSlots(4);
-  /** Мана для рун (PRD §6: 50). Трата и восстановление — T-401. */
+  /** Мана для рун (PRD §6: 50): тратится на каст, восполняется настоем и очагом дома. */
   readonly mana = new Meter(50);
   /** Заражение в вылазке 0…100 (PRD §5.1). Сбрасывается дома. */
   readonly infection = new Infection();
@@ -86,6 +86,7 @@ export class GameSession {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,
         armor: this.equipment.armor,
+        runes: [...this.equipment.runes],
         quick: [...this.quick.slots],
         quickSelected: this.quick.selected,
         corpse: this.corpse,
@@ -97,6 +98,9 @@ export class GameSession {
     fillSlots(this.inventory, p.inventory);
     this.equipment.weapon = p.weapon;
     this.equipment.armor = p.armor;
+    p.runes.slice(0, this.equipment.runes.length).forEach((id, i) => {
+      this.equipment.runes[i] = id;
+    });
     p.quick.slice(0, this.quick.slots.length).forEach((id, i) => {
       this.quick.slots[i] = id;
     });

@@ -15,9 +15,11 @@ const CELL = 28;
 const GRID_X = 24;
 const GRID_Y = 34;
 const EQUIP_X = 184;
-/** Курсор: 0…19 — слоты инвентаря, 20 — оружие, 21 — броня. */
+/** Курсор: 0…19 — слоты инвентаря, 20 — оружие, 21 — броня, 22–23 — руны. */
 const WEAPON = 20;
 const ARMOR = 21;
+const RUNES = [22, 23];
+const RUNE_X = 336;
 const QUICK_X = 184;
 const QUICK_Y = 118;
 const QUICK_SIZE = 20;
@@ -46,6 +48,8 @@ export class InventoryScene extends Phaser.Scene {
   private equipNames: Phaser.GameObjects.Text[] = [];
   private equipGlyphs: Phaser.GameObjects.Text[] = [];
   private quickGlyphs: Phaser.GameObjects.Text[] = [];
+  private runeGlyphs: Phaser.GameObjects.Text[] = [];
+  private runeNames: Phaser.GameObjects.Text[] = [];
   private title!: Phaser.GameObjects.Text;
   private detailName!: Phaser.GameObjects.Text;
   private detailStats!: Phaser.GameObjects.Text;
@@ -109,6 +113,16 @@ export class InventoryScene extends Phaser.Scene {
       this.equipGlyphs.push(addText(this, EQUIP_X + CELL / 2, y + CELL / 2 - 2, ''));
       this.equipNames.push(addText(this, EQUIP_X + CELL + 6, y + CELL / 2, '', left));
       this.interactive(EQUIP_X, y, CELL, slot);
+    });
+
+    addText(this, RUNE_X, GRID_Y - 6, 'Руны', { ...left, color: COLORS.textDim });
+    this.runeGlyphs = [];
+    this.runeNames = [];
+    RUNES.forEach((slot, k) => {
+      const y = GRID_Y + 4 + k * (CELL + 4);
+      this.runeGlyphs.push(addText(this, RUNE_X + CELL / 2, y + CELL / 2 - 2, ''));
+      this.runeNames.push(addText(this, RUNE_X + CELL + 6, y + CELL / 2, '', left));
+      this.interactive(RUNE_X, y, CELL, slot);
     });
 
     addText(this, QUICK_X, QUICK_Y - 8, 'Быстрые слоты', { ...left, color: COLORS.textDim });
@@ -223,7 +237,15 @@ export class InventoryScene extends Phaser.Scene {
 
   private moveCursor(dir: 'left' | 'right' | 'up' | 'down'): void {
     const c = this.cursor;
+    const rune = RUNES.indexOf(c);
+    if (rune !== -1) {
+      if (dir === 'left') this.cursor = rune === 0 ? WEAPON : ARMOR;
+      if (dir === 'down' && rune === 0) this.cursor = RUNES[1] ?? c;
+      if (dir === 'up' && rune === 1) this.cursor = RUNES[0] ?? c;
+      return;
+    }
     if (c === WEAPON || c === ARMOR) {
+      if (dir === 'right') this.cursor = RUNES[c === WEAPON ? 0 : 1] ?? c;
       if (dir === 'left') this.cursor = c === WEAPON ? COLS - 1 : COLS * 2 - 1;
       if (dir === 'down' && c === WEAPON) this.cursor = ARMOR;
       if (dir === 'up' && c === ARMOR) this.cursor = WEAPON;
@@ -240,6 +262,17 @@ export class InventoryScene extends Phaser.Scene {
 
   private activate(): void {
     const { inventory, equipment } = session;
+    const rune = RUNES.indexOf(this.cursor);
+    if (rune !== -1) {
+      const id = equipment.runes[rune];
+      if (!id) return;
+      this.setStatus(
+        equipment.unequipRune(rune, inventory)
+          ? `Снято: ${item(id).name}`
+          : 'Нет места в инвентаре',
+      );
+      return;
+    }
     if (this.cursor === WEAPON || this.cursor === ARMOR) {
       const slot = this.cursor === WEAPON ? 'weapon' : 'armor';
       const id = equipment[slot];
@@ -257,6 +290,10 @@ export class InventoryScene extends Phaser.Scene {
       case 'armor':
         equipment.equipFrom(inventory, this.cursor);
         this.setStatus(`Надето: ${def.name}`);
+        return;
+      case 'rune':
+        equipment.equipFrom(inventory, this.cursor);
+        this.setStatus(`Руна в слоте: ${def.name}`);
         return;
       case 'consumable':
         this.setStatus(
@@ -320,6 +357,16 @@ export class InventoryScene extends Phaser.Scene {
       );
     });
 
+    RUNES.forEach((slot, k) => {
+      const id = equipment.runes[k] ?? null;
+      const y = GRID_Y + 4 + k * (CELL + 4);
+      this.drawCell(RUNE_X, y, CELL, id, this.cursor === slot);
+      this.runeGlyphs[k]?.setText(id ? item(id).glyph : '');
+      this.runeNames[k]?.setText(
+        `${input.label(k === 0 ? 'rune1' : 'rune2')}: ${id ? item(id).name : 'пусто'}`,
+      );
+    });
+
     quick.slots.forEach((id, i) => {
       const x = QUICK_X + i * (QUICK_SIZE + 4);
       this.drawCell(x, QUICK_Y, QUICK_SIZE, id, false, i === quick.selected);
@@ -336,6 +383,8 @@ export class InventoryScene extends Phaser.Scene {
   private selectedItem(): ItemId | null {
     if (this.cursor === WEAPON) return session.equipment.weapon;
     if (this.cursor === ARMOR) return session.equipment.armor;
+    const rune = RUNES.indexOf(this.cursor);
+    if (rune !== -1) return session.equipment.runes[rune] ?? null;
     return session.inventory.slots[this.cursor]?.id ?? null;
   }
 

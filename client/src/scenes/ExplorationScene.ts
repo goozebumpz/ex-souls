@@ -279,7 +279,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   /** Дома заражение сбрасывается (чистый огонь очага); в вылазке растёт со скоростью локации. */
   private setupInfection(): void {
-    if (this.hudMode() === 'home') session.infection.reset();
+    // Очаг дома: заражение сброшено, мана восполнена (PRD §8: мана — зельем и костром).
+    if (this.hudMode() === 'home') {
+      session.infection.reset();
+      session.mana.set(session.mana.max);
+    }
     const info = locationInfo(this.mapKey());
     this.infectionRate =
       this.hudMode() === 'sortie' && info ? ratePerSecForMinutes(info.infectionMinutesToFull) : 0;

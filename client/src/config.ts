@@ -25,6 +25,7 @@ export const COLORS = {
   mobWindup: 0xd04030,
   mobAlert: '#d04030',
   heal: '#7fc06a',
+  manaText: '#8aa8e8',
   useRing: 0x7fc06a,
   chest: 0x8a5a2a,
   safe: 0x4a4a52,

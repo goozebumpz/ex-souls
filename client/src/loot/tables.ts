@@ -46,6 +46,7 @@ export const LOOT_TABLES = {
       { item: 'herb', weight: 35, min: 1, max: 2 },
       { item: 'cloth', weight: 15 },
       { item: 'antidote', weight: 10 },
+      { item: 'mana_draught', weight: 10 },
     ],
   },
   brute: {
@@ -66,6 +67,8 @@ export const LOOT_TABLES = {
       { item: 'antidote', weight: 35 },
       { item: 'cloth', weight: 20, min: 1, max: 2 },
       { item: 'forester_axe', weight: 10 },
+      // Руна — пока только лутом; крафт на алтаре — T-308.
+      { item: 'rune_purify', weight: 15 },
     ],
   },
   chest_village: {
@@ -89,6 +92,8 @@ export const LOOT_TABLES = {
       { item: 'cloth', weight: 40, min: 1, max: 2 },
       { item: 'herb_seed', weight: 20, min: 2, max: 3 },
       { item: 'forester_axe', weight: 15 },
+      { item: 'rune_purify', weight: 8 },
+      { item: 'mana_draught', weight: 15 },
     ],
   },
 } satisfies Record<string, LootTable>;

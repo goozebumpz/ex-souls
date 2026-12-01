@@ -6,6 +6,8 @@ import { BUFFS } from '../food/FoodBuff.ts';
 import type { Action } from '../input/index.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
+import { RuneCaster } from '../magic/RuneCaster.ts';
+import { SPELLS, type SpellId } from '../magic/spells.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';
@@ -92,7 +94,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       aim: this.aimDirection(moveDir),
       rollDir: moveDir ?? this.facing,
     });
-    if (controls) this.handleQuickSlots(pressed);
+    if (controls) {
+      this.handleQuickSlots(pressed);
+      this.handleRunes(pressed);
+    }
 
     const roll = this.combat.rollVelocity;
     if (roll) {
@@ -146,6 +151,69 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.useItem(id);
   }
 
+  /** Откаты рун: время сцены, поэтому на паузе откат не идёт. */
+  private readonly runeCaster = new RuneCaster();
+
+  /** Доля оставшегося отката руны в слоте 0…1 — для HUD. */
+  runeCooldown(slot: number): number {
+    return this.runeCaster.cooldownRatio(
+      slot,
+      session.equipment.spellIn(slot),
+      this.scene.time.now,
+    );
+  }
+
+  /** Q/C (RT/RS) — заклинание руны из слота (PRD §8). */
+  private handleRunes(pressed: (a: Action) => boolean): void {
+    if (pressed('rune1')) this.castRune(0);
+    if (pressed('rune2')) this.castRune(1);
+  }
+
+  private castRune(slot: number): void {
+    const spell = session.equipment.spellIn(slot);
+    const check = this.runeCaster.check(slot, spell, session.mana.current, this.scene.time.now);
+    if (!check.ok) {
+      const text =
+        check.reason === 'empty'
+          ? `слот руны ${slot + 1} пуст`
+          : check.reason === 'cooldown'
+            ? `откат ${Math.ceil(check.msLeft / 1000)} с`
+            : 'мало маны';
+      floatText(this.scene, this.x, this.y - 16, text, { color: COLORS.textDim });
+      return;
+    }
+    // Каст — как питьё: персонаж занят, перекат и удар недоступны; мана тратится по завершении.
+    this.combat.startUse(SPELLS[check.spell].castMs, () => this.applySpell(slot, check.spell));
+  }
+
+  private applySpell(slot: number, spell: SpellId): void {
+    const cfg = SPELLS[spell];
+    const now = this.scene.time.now;
+    if (!this.runeCaster.check(slot, spell, session.mana.current, now).ok) return;
+    session.mana.add(-cfg.manaCost);
+    this.runeCaster.startCooldown(slot, spell, now);
+    // Вспышка руны.
+    const ring = this.scene.add.circle(this.x, this.y, 6).setStrokeStyle(2, cfg.color).setDepth(20);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: 3,
+      alpha: 0,
+      duration: 400,
+      onComplete: () => ring.destroy(),
+    });
+    switch (cfg.effect.kind) {
+      case 'cureInfection': {
+        const before = session.infection.current;
+        session.infection.reduce(cfg.effect.amount);
+        const cured = Math.round(before - session.infection.current);
+        floatText(this.scene, this.x, this.y - 12, cured > 0 ? `−${cured} Тлен` : 'Тлена нет', {
+          color: COLORS.heal,
+        });
+        return;
+      }
+    }
+  }
+
   /** Действие с кольцом прогресса (добыча ресурса): то же состояние, что и питьё отвара. */
   startAction(durationMs: number, onDone: () => void): boolean {
     return this.combat.startUse(durationMs, onDone);
@@ -185,9 +253,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         });
         return;
       }
-      case 'restoreMana':
-        floatText(this.scene, this.x, this.y - 12, 'маны нет', { color: COLORS.textDim });
+      case 'restoreMana': {
+        const before = session.mana.current;
+        session.mana.add(effect.amount);
+        const gained = Math.round(session.mana.current - before);
+        floatText(this.scene, this.x, this.y - 12, `+${gained} маны`, { color: COLORS.manaText });
         return;
+      }
       case 'food': {
         const now = clock.now();
         const before = session.energy.current(now);
@@ -327,10 +399,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 }
 
-/** Почему расходник сейчас бесполезен (null — можно). Еда без бафа при полной энергии не тратится. */
+/**
+ * Почему расходник сейчас бесполезен (null — можно): еда без бафа при полной энергии
+ * и настой маны при полной мане не тратятся.
+ */
 export function useBlockReason(id: ItemId): string | null {
   const def = item(id);
-  if (def.kind !== 'consumable' || def.effect.kind !== 'food' || def.effect.buff) return null;
+  if (def.kind !== 'consumable') return null;
+  if (def.effect.kind === 'restoreMana') {
+    return session.mana.current >= session.mana.max ? 'мана полная' : null;
+  }
+  if (def.effect.kind !== 'food' || def.effect.buff) return null;
   const { energy } = session;
   return energy.current(clock.now()) >= energy.max ? 'энергия полная' : null;
 }

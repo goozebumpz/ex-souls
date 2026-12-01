@@ -34,6 +34,16 @@ export const WORKBENCH_RECIPES = {
     ],
     tier: 1,
   },
+  mana_draught: {
+    output: 'mana_draught',
+    count: 1,
+    // PRD §8: мана восстанавливается зельем.
+    ingredients: [
+      { item: 'herb', count: 2 },
+      { item: 'turnip', count: 1 },
+    ],
+    tier: 1,
+  },
   forester_axe: {
     output: 'forester_axe',
     count: 1,

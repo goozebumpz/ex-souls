@@ -11,6 +11,8 @@ export interface PlayerSave {
   inventory: (Stack | null)[];
   weapon: ItemId | null;
   armor: ItemId | null;
+  /** Слоты рун (PRD §8); нет в старых сейвах. */
+  runes: (ItemId | null)[];
   quick: (ItemId | null)[];
   quickSelected: number;
   corpse: CorpseState | null;
@@ -87,7 +89,7 @@ function validSlot(slot: unknown): Stack | null {
   return { id, count };
 }
 
-function validItem(value: unknown, kind?: 'weapon' | 'armor'): ItemId | null {
+function validItem(value: unknown, kind?: 'weapon' | 'armor' | 'rune'): ItemId | null {
   if (typeof value !== 'string' || !isItemId(value)) return null;
   return !kind || item(value).kind === kind ? value : null;
 }
@@ -123,6 +125,7 @@ function validPlayer(value: unknown): PlayerSave | undefined {
     inventory: Array.isArray(p.inventory) ? p.inventory.map(validSlot) : [],
     weapon: validItem(p.weapon, 'weapon'),
     armor: validItem(p.armor, 'armor'),
+    runes: Array.isArray(p.runes) ? p.runes.map((r) => validItem(r, 'rune')) : [],
     quick: Array.isArray(p.quick) ? p.quick.map((q) => validItem(q)) : [],
     quickSelected: Number.isInteger(p.quickSelected) ? (p.quickSelected as number) : 0,
     corpse: validCorpse(p.corpse),

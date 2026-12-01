@@ -31,6 +31,8 @@ export const DEFAULT_BINDINGS: Bindings = {
     quick4: ['Digit4'],
     useQuick: ['KeyR'],
     cycleQuick: ['KeyF'],
+    rune1: ['KeyQ'],
+    rune2: ['KeyC'],
     // Действия окон: клавиши совпадают с игровыми, но окна и персонаж не активны одновременно.
     takeAll: ['KeyE'],
     itemMove: ['KeyM'],
@@ -58,6 +60,9 @@ export const DEFAULT_BINDINGS: Bindings = {
     quick4: [],
     useQuick: [2],
     cycleQuick: [3],
+    // RT и нажатие правого стика — свободны от боя и движения.
+    rune1: [7],
+    rune2: [11],
     takeAll: [3],
     itemMove: [5],
     itemDrop: [4],
