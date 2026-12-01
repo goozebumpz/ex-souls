@@ -55,14 +55,6 @@ export const BUILDINGS = {
         ],
         effect: 'рецепты ур. 2: Перекованный тесак, Кольчуга',
       },
-      {
-        cost: [
-          { item: 'wood', count: 15 },
-          { item: 'stone', count: 10 },
-          { item: 'iron_ingot', count: 8 },
-        ],
-        effect: 'рецепты ур. 3',
-      },
     ],
   },
   furnace: {

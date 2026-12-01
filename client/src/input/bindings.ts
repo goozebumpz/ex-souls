@@ -61,7 +61,7 @@ export const DEFAULT_BINDINGS: Bindings = {
     takeAll: [3],
     itemMove: [5],
     itemDrop: [4],
-    upgrade: [3],
+    upgrade: [2],
     confirm: [0],
     back: [1],
   },

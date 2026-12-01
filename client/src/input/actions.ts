@@ -50,6 +50,7 @@ export const REMAPPABLE_ACTIONS: readonly Action[] = [
   'takeAll',
   'itemMove',
   'itemDrop',
+  'upgrade',
   'pause',
 ];
 

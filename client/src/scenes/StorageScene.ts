@@ -84,7 +84,9 @@ export class StorageScene extends Phaser.Scene {
     const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', { color: COLORS.textDim });
     bindDeviceText(this, hint, () =>
       input.activeDevice === 'gamepad'
-        ? 'A перенести   Y всё в сейф   RB переложить в слот   B закрыть'
+        ? `${input.label('confirm')} перенести   ${input.label('takeAll')} всё в сейф   ` +
+          `${input.label('itemMove')} в слот   ${input.label('upgrade')} улучшить   ` +
+          `${input.label('back')} закрыть`
         : `${input.label('confirm')}/клик перенести   ${input.label('takeAll')} всё в сейф   ` +
           `${input.label('itemMove')}/мышь в слот   ${input.label('upgrade')} улучшить сейф   ` +
           `${input.label('back')} закрыть`,

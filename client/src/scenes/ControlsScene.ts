@@ -9,7 +9,7 @@ import { fadeIn, fadeToScene } from './transition.ts';
 const COL_NAME = 28;
 const COL_KEYBOARD = 250;
 const COL_GAMEPAD = 380;
-const ROW_TOP = 44;
+const ROW_TOP = 42;
 /** Плотные строки: все действия помещаются на экран 270 px. */
 const ROW_STEP = 10;
 
@@ -62,7 +62,7 @@ export class ControlsScene extends Phaser.Scene {
         });
     });
 
-    this.footer = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 12, '', { color: COLORS.textDim });
+    this.footer = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 6, '', { color: COLORS.textDim });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => input.cancelCapture());
     this.render();
   }

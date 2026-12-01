@@ -40,6 +40,8 @@ describe('Buildings', () => {
     expect(b.level('workbench')).toBe(2);
     expect(safe.count('wood')).toBe(0);
     expect(inv.count('wood')).toBe(2);
+    // Ур. 3 верстака появится вместе с рецептами ур. 3.
+    expect(b.check('workbench', [safe, inv])).toEqual({ ok: false, reason: 'maxLevel' });
   });
 
   it('на максимуме улучшать нельзя', () => {
