@@ -33,7 +33,7 @@ export type ItemDef =
   | (ItemBase & { kind: 'lore' })
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
   | (ItemBase & { kind: 'key' })
-  /** Талисман воскрешения (PRD §4): тратится при смерти в вылазке — T-207. */
+  /** Талисман воскрешения (PRD §4): тратится при смерти в вылазке, см. death/revival.ts. */
   | (ItemBase & { kind: 'talisman' })
   /** Руна: надевается в слот рун и даёт заклинание (PRD §8). */
   | (ItemBase & { kind: 'rune'; spell: SpellId /** 1…MAX_RUNE_RANK (T-403). */; rank: number });

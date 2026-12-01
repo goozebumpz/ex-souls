@@ -31,7 +31,7 @@ export function itemStats(def: ItemDef): string {
     case 'rune':
       return `Руна · ранг ${def.rank} · ${describeSpell(def.spell, def.rank)}`;
     case 'talisman':
-      return 'Талисман · воскрешение при смерти — пока не действует';
+      return 'Талисман · при смерти в вылазке поднимает с 50% HP; носить в инвентаре';
     case 'key':
       return 'Ключ · открывает локацию';
     case 'lore':

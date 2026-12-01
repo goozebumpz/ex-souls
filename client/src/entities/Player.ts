@@ -354,6 +354,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const s = this.combat.state;
     this.fx.clear();
     this.setAlpha(1).setTint(this.hurtMs > 0 ? COLORS.playerHurt : COLORS.player);
+    // После воскрешения — мерцание, пока действует неуязвимость.
+    if (this.combat.graceMs > 0) this.setAlpha(Math.floor(this.combat.graceMs / 120) % 2 ? 0.4 : 1);
     // Оберег — круг вокруг персонажа; тускнеет по мере того, как поглощает урон.
     const ward = this.combat.ward;
     if (ward) {

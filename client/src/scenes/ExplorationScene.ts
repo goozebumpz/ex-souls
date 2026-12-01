@@ -3,6 +3,7 @@ import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.ts';
 import { dropInventoryOnDeath, type LocationSnapshot } from '../death/corpse.ts';
+import { canRevive, REVIVE_GRACE_MS, REVIVE_HP_RATIO, revivalLimit } from '../death/revival.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
@@ -35,6 +36,9 @@ import { createWorld, type Exit, hasLineOfSight, type World } from '../world/Wor
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
 
+/** Вспышка талисмана воскрешения. */
+const REVIVE_COLOR = 0xd0b060;
+
 /** На каком расстоянии можно взаимодействовать с сундуком или лутом, px. */
 const INTERACT_RADIUS = 20;
 
@@ -62,6 +66,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private exitSigns: { exit: Exit; text: Phaser.GameObjects.Text }[] = [];
   /** Игрок погиб, идёт экран смерти. */
   private dying = false;
+  /** Сколько раз талисман поднял игрока в этой вылазке (лимит по сложности, PRD §4). */
+  private revivalsUsed = 0;
   /** Эта смерть заменила непобранные останки. */
   private lostOldCorpse = false;
   private prompt!: Phaser.GameObjects.Text;
@@ -117,6 +123,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.actionables = [...this.nodes, ...safes, ...benches, ...gardens, ...this.plots];
     this.spawnCorpse();
     this.dying = false;
+    this.revivalsUsed = 0;
     const obstacles = [
       ...dummies,
       ...this.sparrings,
@@ -203,9 +210,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
   /**
    * Смерть (PRD §4): инвентарь вылазки остаётся трупом на месте, экипировка — на игроке.
    * Возрождение дома: полное HP, заражение сброшено (это делает сцена дома).
-   * Здесь же позже — талисман воскрешения (T-207) и воскрешение за монеты (T-209).
+   * Талисман воскрешения (T-207) поднимает на месте; позже — воскрешение за монеты (T-209).
    */
   private die(): void {
+    if (this.tryRevive()) return;
     this.dying = true;
     session.modalOpen = true;
     this.scene.stop(SceneKey.Inventory);
@@ -225,6 +233,31 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.lostOldCorpse = previous !== null;
     }
     this.showDeathScreen(inSortie);
+  }
+
+  /** Талисман из инвентаря вылазки: игрок встаёт на месте, вещи при нём, заражение остаётся. */
+  private tryRevive(): boolean {
+    if (this.hudMode() !== 'sortie') return false;
+    const difficulty = locationInfo(this.mapKey())?.difficulty ?? 0;
+    const talismans = session.inventory.count('revival_talisman');
+    if (!canRevive(difficulty, this.revivalsUsed, talismans)) return false;
+    session.inventory.remove('revival_talisman', 1);
+    this.revivalsUsed++;
+    this.player.combat.revive(REVIVE_HP_RATIO, REVIVE_GRACE_MS);
+    const { x, y } = this.player;
+    const ring = this.add.circle(x, y, 8).setStrokeStyle(2, REVIVE_COLOR).setDepth(20);
+    this.tweens.add({
+      targets: ring,
+      scale: 4,
+      alpha: 0,
+      duration: 700,
+      onComplete: () => ring.destroy(),
+    });
+    this.cameras.main.flash(250, 240, 220, 150);
+    const left = revivalLimit(difficulty) - this.revivalsUsed;
+    this.hud.toast(`Талисман рассыпался — ты снова на ногах (воскрешений осталось: ${left})`, 3000);
+    session.persist();
+    return true;
   }
 
   /** Что зачищено к моменту смерти: открытые сундуки и убитые мобы (PRD §4). */

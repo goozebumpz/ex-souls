@@ -303,7 +303,7 @@ export class InventoryScene extends Phaser.Scene {
         );
         return;
       case 'talisman':
-        this.setStatus('Талисман воскрешения. Скоро будет спасать от смерти в вылазке');
+        this.setStatus('Талисман сработает сам при смерти в вылазке. Должен быть в инвентаре');
         return;
       case 'key':
         this.setStatus('Ключ. Достаточно иметь его при себе или в сейфе');

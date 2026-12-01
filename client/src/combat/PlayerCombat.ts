@@ -81,6 +81,8 @@ export class PlayerCombat {
   private msSinceBlock = Number.POSITIVE_INFINITY;
   /** Действующий оберег (null — нет). */
   ward: Ward | null = null;
+  /** Неуязвимость после воскрешения талисманом (T-207), мс. */
+  graceMs = 0;
 
   constructor(stamina = new Stamina(), health = new Health(COMBAT.player.hp)) {
     this.stamina = stamina;
@@ -93,6 +95,7 @@ export class PlayerCombat {
     this.bufferedAttack = ageBuffer(this.bufferedAttack, dtMs, attackPressed);
     this.bufferedRoll = ageBuffer(this.bufferedRoll, dtMs, input.rollPressed);
     if (this.state.kind !== 'blocking') this.msSinceBlock += dtMs;
+    this.graceMs = Math.max(0, this.graceMs - dtMs);
     if (this.ward) {
       this.ward.remainingMs -= dtMs;
       if (this.ward.remainingMs <= 0) this.ward = null;
@@ -216,6 +219,13 @@ export class PlayerCombat {
     return this.takeDamage(damage, COMBAT.stagger.hitMs) ? 'hit' : 'warded';
   }
 
+  /** Воскрешение (талисман, PRD §4): доля HP, свободное состояние, короткая неуязвимость. */
+  revive(hpRatio: number, graceMs: number): void {
+    this.health.current = Math.max(1, this.health.max * hpRatio);
+    this.state = { kind: 'idle' };
+    this.graceMs = graceMs;
+  }
+
   /** Наложить оберег: новый заменяет прежний. */
   applyWard(amount: number, durationMs: number): void {
     this.ward = { amount, maxAmount: amount, remainingMs: durationMs };
@@ -229,6 +239,7 @@ export class PlayerCombat {
 
   get invulnerable(): boolean {
     const s = this.state;
+    if (this.graceMs > 0) return true;
     return s.kind === 'roll' && s.elapsedMs < COMBAT.roll.iframesMs;
   }
 

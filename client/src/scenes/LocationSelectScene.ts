@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
+import { revivalLimit } from '../death/revival.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { type LocationAccess, locationAccess } from '../locations/access.ts';
@@ -179,11 +180,19 @@ export class LocationSelectScene extends Phaser.Scene {
       `Риск смерти: ~${Math.round(info.risk * 100)}%`,
       `Заражение: 100% за ${info.infectionMinutesToFull} мин`,
       `Награда: ${info.reward}`,
+      revivalLine(info.difficulty),
       '',
       accessLine(access),
     ];
     this.detail.setText(lines.join('\n'));
   }
+}
+
+/** PRD §4: лимит воскрешений показывается до входа. */
+function revivalLine(difficulty: number): string {
+  const limit = revivalLimit(difficulty);
+  const have = session.inventory.count('revival_talisman');
+  return `Воскрешений талисманом: до ${limit} (с собой ${have})`;
 }
 
 /** «нужен ключ: …» / «откроется через 3:12:00». */
