@@ -144,6 +144,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.useItem(id);
   }
 
+  /** Действие с кольцом прогресса (добыча ресурса): то же состояние, что и питьё отвара. */
+  startAction(durationMs: number, onDone: () => void): boolean {
+    return this.combat.startUse(durationMs, onDone);
+  }
+
   /** Начать использование расходника (из быстрого слота или инвентаря). false — сейчас нельзя. */
   useItem(id: ItemId): boolean {
     const def = item(id);

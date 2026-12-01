@@ -27,6 +27,12 @@ export interface ChestSpawn {
   table: string;
 }
 
+export interface NodeSpawn {
+  pos: Phaser.Math.Vector2;
+  /** Вид ресурса из свойства `resource` (wood/stone/iron). */
+  resource: string;
+}
+
 export interface World {
   map: Phaser.Tilemaps.Tilemap;
   walls: Phaser.Tilemaps.TilemapLayer;
@@ -38,6 +44,8 @@ export interface World {
   sparrings: Phaser.Math.Vector2[];
   mobs: MobSpawn[];
   chests: ChestSpawn[];
+  /** Узлы ресурсов (на участке дома). */
+  nodes: NodeSpawn[];
   /** Сетка проходимости для поиска пути мобов. */
   nav: NavGrid;
 }
@@ -49,7 +57,8 @@ export interface World {
  *   (стены, деревья; вода — нет);
  * - объектный слой `objects`: точка `spawn`, прямоугольники `exit` со строковым свойством `target`,
  *   точки `dummy` (тренировочный манекен), `sparring` (манекен, который бьёт в ответ),
- *   `mob` со строковым свойством `type`, `chest` со строковым свойством `table`.
+ *   `mob` со строковым свойством `type`, `chest` со строковым свойством `table`,
+ *   `node` со строковым свойством `resource`.
  */
 export function createWorld(scene: Phaser.Scene, key: string): World {
   const map = scene.make.tilemap({ key });
@@ -106,6 +115,12 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
       .map((o) => ({
         pos: new Phaser.Math.Vector2(o.x, o.y),
         table: String(readProperty(o, 'table') ?? 'chest_village'),
+      })),
+    nodes: objects
+      .filter((o) => o.name === 'node')
+      .map((o) => ({
+        pos: new Phaser.Math.Vector2(o.x, o.y),
+        resource: String(readProperty(o, 'resource') ?? 'wood'),
       })),
   };
 }

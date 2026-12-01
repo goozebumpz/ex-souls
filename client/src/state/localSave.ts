@@ -1,4 +1,5 @@
 import type { EnergySave } from '../energy/Energy.ts';
+import type { HomeSave } from '../home/HomeState.ts';
 
 /**
  * Временное локальное сохранение (localStorage) до серверных сейвов (T-603).
@@ -7,6 +8,7 @@ import type { EnergySave } from '../energy/Energy.ts';
 export interface LocalSave {
   version: 1;
   energy?: EnergySave;
+  home?: HomeSave;
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -20,7 +22,18 @@ export function loadLocalSave(): LocalSave | null {
     const energy = data.energy;
     const validEnergy =
       energy && typeof energy.value === 'number' && typeof energy.anchorMs === 'number';
-    return { version: 1, energy: validEnergy ? energy : undefined };
+    const home = data.home;
+    const validHome =
+      home &&
+      typeof home.day === 'number' &&
+      typeof home.harvests === 'number' &&
+      typeof home.respawnAt === 'object' &&
+      home.respawnAt !== null;
+    return {
+      version: 1,
+      energy: validEnergy ? energy : undefined,
+      home: validHome ? home : undefined,
+    };
   } catch {
     return null;
   }

@@ -94,6 +94,14 @@ export const ITEMS = {
     color: 0x6a6a7a,
     glyph: 'Ж',
   },
+  stone: {
+    kind: 'resource',
+    name: 'Камень',
+    description: 'Серый, тяжёлый, честный. Из него печь и стены.',
+    stack: MAX_STACK,
+    color: 0x8a8a8a,
+    glyph: 'Км',
+  },
   cloth: {
     kind: 'resource',
     name: 'Ткань',
@@ -122,6 +130,10 @@ export const ITEMS = {
 } satisfies Record<string, ItemDef>;
 
 export type ItemId = keyof typeof ITEMS;
+
+export function isItemId(value: string): value is ItemId {
+  return value in ITEMS;
+}
 
 export function item(id: ItemId): ItemDef {
   return ITEMS[id];

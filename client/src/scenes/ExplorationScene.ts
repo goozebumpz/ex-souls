@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { dropInventoryOnDeath, entryTerms, type LocationSnapshot } from '../death/corpse.ts';
+import type { Actionable } from '../entities/Actionable.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
 import type { Interactable } from '../entities/Interactable.ts';
@@ -9,10 +10,13 @@ import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
 import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
 import { Projectile } from '../entities/Projectile.ts';
+import { ResourceNodeView } from '../entities/ResourceNodeView.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { isResourceKind } from '../home/config.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
+import { isItemId } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { locationInfo } from '../locations/config.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
@@ -44,6 +48,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
   private chests: Chest[] = [];
+  private nodes: ResourceNodeView[] = [];
   /** Таблички у выходов из дома (обновляются: условия входа зависят от трупа и инвентаря). */
   private exitSigns: { exit: Exit; text: Phaser.GameObjects.Text }[] = [];
   /** Игрок погиб, идёт экран смерти. */
@@ -83,9 +88,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const chests = this.spawnChests();
     this.chests = chests;
     this.interactables = [...chests];
+    this.nodes = this.spawnNodes();
     this.spawnCorpse();
     this.dying = false;
-    const obstacles = [...dummies, ...this.sparrings, ...chests];
+    const obstacles = [...dummies, ...this.sparrings, ...chests, ...this.nodes];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
@@ -269,36 +275,77 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.interactables = this.interactables.filter(
       (i) => !((i instanceof LootPile || i instanceof Corpse) && i.destroyed),
     );
-    const target = session.modalOpen ? null : this.nearestInteractable();
-    const prompt = target?.prompt();
-    if (!target || !prompt) {
+    for (const node of this.nodes) node.refresh();
+    const target = session.modalOpen ? null : this.nearestTarget();
+    if (!target) {
       this.prompt.setVisible(false);
       return;
     }
+    const key = input.label('interact');
     this.prompt
       .setVisible(true)
       .setPosition(target.x, target.y - 14)
-      .setText(`${input.label('interact')} — ${prompt}`);
-    if (input.justPressed('interact')) {
-      // E — и «взаимодействие», и «взять всё»: окно не должно в том же кадре забрать всё.
-      input.consume('interact', 'takeAll');
+      .setText(target.actionable ? `${key} — ${target.text}` : target.text)
+      .setColor(target.actionable ? COLORS.accent : COLORS.textDim);
+    if (!target.actionable || !input.justPressed('interact')) return;
+    // E — и «взаимодействие», и «взять всё»: окно не должно в том же кадре забрать всё.
+    input.consume('interact', 'takeAll');
+    if (target.loot) {
       session.modalOpen = true;
-      this.scene.launch(SceneKey.Loot, { source: target });
+      this.scene.launch(SceneKey.Loot, { source: target.loot });
+    } else {
+      target.action?.act();
     }
   }
 
-  private nearestInteractable(): Interactable | null {
-    let best: Interactable | null = null;
+  /** Ближайшая цель для «Взаимодействия»: лут (сундук, кучка, останки) или действие (добыча). */
+  private nearestTarget(): {
+    x: number;
+    y: number;
+    text: string;
+    actionable: boolean;
+    loot?: Interactable;
+    action?: Actionable;
+  } | null {
+    let best: ReturnType<ExplorationScene['nearestTarget']> = null;
     let bestDist = INTERACT_RADIUS;
-    for (const i of this.interactables) {
-      if (!i.prompt()) continue;
-      const d = Math.hypot(i.x - this.player.x, i.y - this.player.y);
-      if (d <= bestDist) {
-        best = i;
-        bestDist = d;
-      }
+    const consider = (x: number, y: number, make: () => NonNullable<typeof best> | null) => {
+      const d = Math.hypot(x - this.player.x, y - this.player.y);
+      if (d > bestDist) return;
+      const candidate = make();
+      if (!candidate) return;
+      best = candidate;
+      bestDist = d;
+    };
+    for (const loot of this.interactables) {
+      consider(loot.x, loot.y, () => {
+        const text = loot.prompt();
+        return text ? { x: loot.x, y: loot.y, text, actionable: true, loot } : null;
+      });
+    }
+    for (const action of this.nodes) {
+      consider(action.x, action.y, () => {
+        const p = action.actionPrompt();
+        return p ? { x: action.x, y: action.y, ...p, action } : null;
+      });
     }
     return best;
+  }
+
+  /** Узлы ресурсов (участок дома). Добыча — действие игрока с кольцом прогресса. */
+  private spawnNodes(): ResourceNodeView[] {
+    return this.world.nodes.map(({ pos, resource }, i) => {
+      if (!isResourceKind(resource)) {
+        throw new Error(`Unknown resource "${resource}" on map "${this.mapKey()}"`);
+      }
+      return new ResourceNodeView(this, pos.x, pos.y, `${this.mapKey()}:${i}`, resource, {
+        startGather: (ms, onDone) => this.player.startAction(ms, onDone),
+        toast: (text) => this.hud.toast(text, 2000),
+        dropNear: (x, y, itemId, count) => {
+          if (isItemId(itemId)) this.spawnPile(x, y, [{ id: itemId, count }], 'Не влезло');
+        },
+      });
+    });
   }
 
   private spawnChests(): Chest[] {

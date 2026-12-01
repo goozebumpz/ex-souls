@@ -4,6 +4,7 @@ import { ENERGY } from '../energy/Energy.ts';
 import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
+import { formatDuration } from './format.ts';
 import { TrailValue } from './TrailValue.ts';
 import { addText } from './text.ts';
 
@@ -48,6 +49,7 @@ export class Hud {
   private lastSelectedItem: string | null = null;
   private readonly energyText: Phaser.GameObjects.Text | null;
   private readonly energyTimer: Phaser.GameObjects.Text | null;
+  private readonly harvestText: Phaser.GameObjects.Text | null;
   private readonly toastText: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, mode: HudMode) {
@@ -72,6 +74,10 @@ export class Hud {
     this.energyTimer =
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 26, '', { originX: 1, color: COLORS.textDim }))
+        : null;
+    this.harvestText =
+      mode === 'home'
+        ? fixed(addText(scene, GAME_WIDTH - 8, 35, '', { originX: 1, color: COLORS.textDim }))
         : null;
     this.toastText = fixed(addText(scene, GAME_WIDTH / 2, 70, '', { hud: true }))
       .setWordWrapWidth(360)
@@ -129,7 +135,11 @@ export class Hud {
     const now = clock.now();
     this.energyText?.setText(`Энергия ${energy.current(now)}/${energy.max}`);
     const toNext = energy.msToNext(now);
-    this.energyTimer?.setText(toNext === null ? '' : `+1 через ${formatMs(toNext)}`);
+    this.energyTimer?.setText(toNext === null ? '' : `+1 через ${formatDuration(toNext)}`);
+    const { home } = session;
+    this.harvestText?.setText(
+      `Сбор сегодня ${home.harvestsToday(now)}/${home.dailyLimit} · сброс через ${formatDuration(home.msToDailyReset(now))}`,
+    );
     const width = 70;
     const x = GAME_WIDTH - 8 - width;
     this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(x - 1, 16, width + 2, 4);
@@ -176,14 +186,6 @@ export class Hud {
     this.frame(y, width, height);
     this.g.fillStyle(color, 1).fillRect(X, y, Math.round(width * Math.max(0, ratio)), height);
   }
-}
-
-/** 4:05 */
-function formatMs(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const m = Math.floor(total / 60);
-  const sec = total % 60;
-  return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
 /** Подсказка при нехватке энергии (PRD §3: что делать, а не просто «нельзя»). */

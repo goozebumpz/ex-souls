@@ -38,7 +38,7 @@ export class LocationScene extends ExplorationScene {
     const name = locationInfo(this.locationId)?.name ?? this.locationId;
     fadeAreaTitle(this, addText(this, GAME_WIDTH / 2, 14, name, { size: 16, hud: true }));
     // Под названием: внизу слева — быстрые слоты.
-    const hint = addText(this, GAME_WIDTH / 2, 36, '', {
+    const hint = addText(this, GAME_WIDTH / 2, 50, '', {
       color: COLORS.textDim,
       hud: true,
     });

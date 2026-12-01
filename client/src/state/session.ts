@@ -1,5 +1,6 @@
 import type { CorpseState } from '../death/corpse.ts';
 import { Energy } from '../energy/Energy.ts';
+import { HomeState } from '../home/HomeState.ts';
 import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
@@ -23,6 +24,8 @@ export class GameSession {
   readonly infection = new Infection();
   /** Энергия на вход в локации (PRD §3). Регенерация по реальному времени, в том числе офлайн. */
   readonly energy = new Energy(loadLocalSave()?.energy ?? null, clock.now());
+  /** Участок дома: таймеры узлов ресурсов и суточный лимит добычи (PRD §7.2). */
+  readonly home = new HomeState(loadLocalSave()?.home ?? null, clock.now());
   /** Открыто окно (инвентарь и т. п.) — игрок не управляет персонажем. */
   modalOpen = false;
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
@@ -39,9 +42,10 @@ export class GameSession {
     return ok;
   }
 
-  /** Сохранить то, что должно пережить перезагрузку страницы (пока только энергию). */
+  /** Сохранить то, что должно пережить перезагрузку страницы: энергию и участок дома. */
   persist(): void {
-    writeLocalSave({ version: 1, energy: this.energy.toSave(clock.now()) });
+    const now = clock.now();
+    writeLocalSave({ version: 1, energy: this.energy.toSave(now), home: this.home.toSave(now) });
   }
 
   /** Стартовый набор. Пока нет лута (T-110) — заодно тестовые предметы. */

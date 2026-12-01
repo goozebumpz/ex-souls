@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 4,
+ "nextobjectid": 10,
  "layers": [
   {
    "id": 1,
@@ -1673,6 +1673,120 @@
      "height": 0,
      "rotation": 0,
      "visible": true
+    },
+    {
+     "id": 4,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 328,
+     "y": 72,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "wood"
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 504,
+     "y": 152,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "wood"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 136,
+     "y": 216,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "stone"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 440,
+     "y": 200,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "stone"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 56,
+     "y": 104,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "iron"
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "node",
+     "type": "",
+     "point": true,
+     "x": 520,
+     "y": 280,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "resource",
+       "type": "string",
+       "value": "iron"
+      }
+     ]
     }
    ]
   }
