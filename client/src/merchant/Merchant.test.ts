@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, item } from '../items/catalog.ts';
 import { Inventory } from '../items/Inventory.ts';
-import { GOODS, MerchantState, SELL_DAILY_CAP, SELL_PRICES, sellable } from './Merchant.ts';
+import {
+  GOODS,
+  MerchantState,
+  SELL_DAILY_CAP,
+  SELL_PRICES,
+  sellable,
+  WANDERER_GOODS,
+} from './Merchant.ts';
 
 const DAY = 24 * 60 * 60_000;
 const NOW = Date.UTC(2026, 11, 2, 12);
@@ -52,6 +59,13 @@ describe('Торговец', () => {
     expect(m.checkSell('ash_blade', [inv], NOW + DAY).ok).toBe(true);
   });
 
+  it('у менялы свои лимиты, у Брена — свои', () => {
+    const m = new MerchantState(undefined, NOW);
+    m.buy(talisman, 999, [new Inventory(3)], NOW, 'wanderer');
+    expect(m.leftToday(talisman, NOW, 'wanderer')).toBe(0);
+    expect(m.leftToday(talisman, NOW, 'bren')).toBe(1);
+  });
+
   it('сохранение: лимиты живут до конца дня', () => {
     const m = new MerchantState(undefined, NOW);
     m.buy(talisman, 999, [new Inventory(2)], NOW);
@@ -70,7 +84,8 @@ describe('Торговец', () => {
   });
 
   it('цены согласованы: купить дороже, чем продать; ключи и записки не продаются', () => {
-    for (const g of GOODS) expect(g.price, g.item).toBeGreaterThan(SELL_PRICES[g.item] ?? 0);
+    for (const g of [...GOODS, ...WANDERER_GOODS])
+      expect(g.price, g.item).toBeGreaterThan(SELL_PRICES[g.item] ?? 0);
     for (const [id, def] of Object.entries(ITEMS)) {
       if (def.kind === 'key' || def.kind === 'note' || def.kind === 'lore')
         expect(SELL_PRICES[id as keyof typeof ITEMS], id).toBeUndefined();

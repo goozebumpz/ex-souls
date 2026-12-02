@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 28,
+ "nextobjectid": 30,
  "tilesets": [
   {
    "firstgid": 1,
@@ -3455,6 +3455,30 @@
      "width": 0,
      "x": 504,
      "y": 184
+    },
+    {
+     "height": 0,
+     "id": 28,
+     "name": "wanderer",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 392,
+     "y": 264
+    },
+    {
+     "height": 0,
+     "id": 29,
+     "name": "wanderer",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 584,
+     "y": 136
     }
    ]
   }

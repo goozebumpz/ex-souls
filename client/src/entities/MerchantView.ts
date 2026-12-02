@@ -6,14 +6,23 @@ const HEIGHT = 14;
 const COAT = 0x6a5a7a;
 const PACK = 0xa08050;
 
-/** Старый Брен (lore.md): бродячий торговец у сторожки. По «Взаимодействию» — торговля. */
+/** Торговец: Старый Брен у сторожки (lore.md) или бродячий меняла в локации. По «Взаимодействию» — торговля. */
 export class MerchantView extends Phaser.GameObjects.Sprite implements Actionable {
   private readonly onOpen: () => void;
+  private readonly name_: string;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, onOpen: () => void) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    name: string,
+    onOpen: () => void,
+    coat = COAT,
+  ) {
     super(scene, x, y, 'block');
     this.onOpen = onOpen;
-    this.setTint(COAT).setDisplaySize(WIDTH, HEIGHT).setDepth(5);
+    this.name_ = name;
+    this.setTint(coat).setDisplaySize(WIDTH, HEIGHT).setDepth(5);
     scene.add.existing(this);
     scene.physics.add.existing(this, true);
     // Заплечный мешок — чтобы отличать от сундука и станков.
@@ -21,7 +30,7 @@ export class MerchantView extends Phaser.GameObjects.Sprite implements Actionabl
   }
 
   actionPrompt(): ActionPrompt {
-    return { text: 'Старый Брен: торговать', actionable: true };
+    return { text: `${this.name_}: торговать`, actionable: true };
   }
 
   act(): void {

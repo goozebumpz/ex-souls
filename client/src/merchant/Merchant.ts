@@ -63,6 +63,37 @@ export const SELL_PRICES: Partial<Record<ItemId, number>> = {
   revival_talisman: 40,
 };
 
+/** Бродячий меняла (редкая встреча, T-508): редкий товар, по одной штуке. */
+export const WANDERER_GOODS: readonly Good[] = [
+  { item: 'rune_purify_2', price: 160, dailyLimit: 1 },
+  { item: 'rune_mend_2', price: 160, dailyLimit: 1 },
+  { item: 'rune_ward_2', price: 160, dailyLimit: 1 },
+  { item: 'revival_talisman', price: 110, dailyLimit: 1 },
+  { item: 'hearty_stew', price: 45, dailyLimit: 2 },
+];
+
+export interface MerchantInfo {
+  name: string;
+  greeting: string;
+  goods: readonly Good[];
+}
+
+/** Торговцы: у каждого свои дневные лимиты; потолок выручки — общий. */
+export const MERCHANTS = {
+  bren: {
+    name: 'Старый Брен',
+    greeting: 'Тлен меня не берёт. Тебя — пока тоже. Что несёшь?',
+    goods: GOODS,
+  },
+  wanderer: {
+    name: 'Бродячий меняла',
+    greeting: 'Ты меня не видел. Я тебя тоже. Смотри быстрее — я здесь ненадолго.',
+    goods: WANDERER_GOODS,
+  },
+} satisfies Record<string, MerchantInfo>;
+
+export type MerchantId = keyof typeof MERCHANTS;
+
 /** Сколько монет за день можно выручить продажей — сток против инфляции (PRD §10). */
 export const SELL_DAILY_CAP = 250;
 
@@ -104,9 +135,9 @@ export class MerchantState {
     this.sold = 0;
   }
 
-  leftToday(good: Good, nowMs: number): number {
+  leftToday(good: Good, nowMs: number, merchant: MerchantId = 'bren'): number {
     this.roll(nowMs);
-    return Math.max(0, good.dailyLimit - (this.bought[good.item] ?? 0));
+    return Math.max(0, good.dailyLimit - (this.bought[boughtKey(merchant, good)] ?? 0));
   }
 
   sellCapLeft(nowMs: number): number {
@@ -114,22 +145,35 @@ export class MerchantState {
     return Math.max(0, SELL_DAILY_CAP - this.sold);
   }
 
-  checkBuy(good: Good, coins: number, outputs: Inventory[], nowMs: number): BuyCheck {
-    if (this.leftToday(good, nowMs) <= 0) return { ok: false, reason: 'limit' };
+  checkBuy(
+    good: Good,
+    coins: number,
+    outputs: Inventory[],
+    nowMs: number,
+    merchant: MerchantId = 'bren',
+  ): BuyCheck {
+    if (this.leftToday(good, nowMs, merchant) <= 0) return { ok: false, reason: 'limit' };
     if (coins < good.price) return { ok: false, reason: 'coins', need: good.price };
     if (!fits(outputs, good.item)) return { ok: false, reason: 'noSpace' };
     return { ok: true };
   }
 
   /** Покупка одной штуки: предмет — в первое хранилище с местом. Возвращает потраченные монеты. */
-  buy(good: Good, coins: number, outputs: Inventory[], nowMs: number): number {
-    if (!this.checkBuy(good, coins, outputs, nowMs).ok) return 0;
+  buy(
+    good: Good,
+    coins: number,
+    outputs: Inventory[],
+    nowMs: number,
+    merchant: MerchantId = 'bren',
+  ): number {
+    if (!this.checkBuy(good, coins, outputs, nowMs, merchant).ok) return 0;
     let left = 1;
     for (const out of outputs) {
       if (left === 0) break;
       left = out.add(good.item, left);
     }
-    this.bought[good.item] = (this.bought[good.item] ?? 0) + 1;
+    const key = boughtKey(merchant, good);
+    this.bought[key] = (this.bought[key] ?? 0) + 1;
     return good.price;
   }
 
@@ -153,6 +197,11 @@ export class MerchantState {
   toSave(): MerchantSave {
     return { day: this.day, bought: { ...this.bought }, sold: this.sold };
   }
+}
+
+/** Ключ лимита: у Брена — просто предмет (совместимо со старыми сейвами), у других — с префиксом. */
+function boughtKey(merchant: MerchantId, good: Good): string {
+  return merchant === 'bren' ? good.item : `${merchant}:${good.item}`;
 }
 
 /** Влезет ли одна штука хоть куда-то (проверка на копиях). */

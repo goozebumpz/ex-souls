@@ -4,7 +4,13 @@ import { countIn } from '../crafting/craft.ts';
 import { input } from '../input/index.ts';
 import { type ItemId, item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
-import { GOODS, type Good, SELL_PRICES, sellable } from '../merchant/Merchant.ts';
+import {
+  type Good,
+  MERCHANTS,
+  type MerchantId,
+  SELL_PRICES,
+  sellable,
+} from '../merchant/Merchant.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { formatDuration } from '../ui/format.ts';
@@ -31,6 +37,7 @@ interface Row {
  * выручки. Покупка — в инвентарь, нет места — в сейф; продажа — из инвентаря, потом из сейфа.
  */
 export class MerchantScene extends Phaser.Scene {
+  private merchant: MerchantId = 'bren';
   private tab: Tab = 'buy';
   private cursor = 0;
   private top = 0;
@@ -46,6 +53,10 @@ export class MerchantScene extends Phaser.Scene {
     super(SceneKey.Merchant);
   }
 
+  init(data: { merchant?: MerchantId } = {}): void {
+    this.merchant = data.merchant ?? 'bren';
+  }
+
   create(): void {
     session.modalOpen = true;
     this.tab = 'buy';
@@ -54,7 +65,11 @@ export class MerchantScene extends Phaser.Scene {
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 0.96).setOrigin(0);
     this.g = this.add.graphics();
     const left = { originX: 0 };
-    addText(this, LIST_X, 14, 'Старый Брен', { ...left, size: 16 });
+    const info = MERCHANTS[this.merchant];
+    addText(this, LIST_X, 14, info.name, { ...left, size: 16 });
+    this.status = addText(this, LIST_X, GAME_HEIGHT - 30, '', { ...left, color: COLORS.textDim })
+      .setWordWrapWidth(GAME_WIDTH - 32)
+      .setOrigin(0, 0.5);
     this.coinsText = addText(this, GAME_WIDTH - 16, 14, '', { originX: 1, color: COLORS.accent });
     const tab = (x: number, t: Tab, label: string) =>
       addText(this, x, LIST_Y - 20, label, left)
@@ -75,9 +90,7 @@ export class MerchantScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setLineSpacing(3)
       .setWordWrapWidth(GAME_WIDTH - DETAIL_X - 16);
-    this.status = addText(this, LIST_X, GAME_HEIGHT - 30, '', { ...left, color: COLORS.textDim })
-      .setWordWrapWidth(GAME_WIDTH - 32)
-      .setOrigin(0, 0.5);
+    this.status.setText(`«${info.greeting}»`);
     const hint = addText(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', { color: COLORS.textDim });
     bindDeviceText(
       this,
@@ -119,7 +132,8 @@ export class MerchantScene extends Phaser.Scene {
   }
 
   private list(): Row[] {
-    if (this.tab === 'buy') return GOODS.map((good) => ({ id: good.item, good }));
+    if (this.tab === 'buy')
+      return MERCHANTS[this.merchant].goods.map((good) => ({ id: good.item, good }));
     return sellable([session.inventory, session.safe]).map((s) => ({ id: s.id, count: s.count }));
   }
 
@@ -130,18 +144,20 @@ export class MerchantScene extends Phaser.Scene {
     const name = item(row.id).name;
     if (row.good) {
       const outputs = [session.inventory, session.safe];
-      const check = session.merchant.checkBuy(row.good, session.coins, outputs, now);
+      const check = session.merchant.checkBuy(row.good, session.coins, outputs, now, this.merchant);
       if (!check.ok) {
         this.status.setText(
           check.reason === 'coins'
             ? `Не хватает монет: нужно ${check.need}, есть ${session.coins}`
             : check.reason === 'limit'
-              ? `На сегодня всё. Новый товар через ${formatDuration(session.home.msToDailyReset(now))}`
+              ? this.merchant === 'bren'
+                ? `На сегодня всё. Новый товар через ${formatDuration(session.home.msToDailyReset(now))}`
+                : 'Этого больше нет'
               : 'Некуда положить: освободите место в инвентаре или сейфе',
         );
         return;
       }
-      session.coins -= session.merchant.buy(row.good, session.coins, outputs, now);
+      session.coins -= session.merchant.buy(row.good, session.coins, outputs, now, this.merchant);
       const inSafe = session.inventory.count(row.id) === 0;
       this.status.setText(`Куплено: ${name}${inSafe ? ' (в сейфе)' : ''}`);
       return;
@@ -181,7 +197,7 @@ export class MerchantScene extends Phaser.Scene {
         this.g.fillStyle(COLORS.swingHeavy, 0.15).fillRect(LIST_X, LIST_Y + r * ROW - 7, 190, 13);
       const name = item(row.id).name;
       if (row.good) {
-        const left = session.merchant.leftToday(row.good, now);
+        const left = session.merchant.leftToday(row.good, now, this.merchant);
         const can = left > 0 && session.coins >= row.good.price;
         text
           .setText(`${name}  ${row.good.price}`)
@@ -205,7 +221,7 @@ export class MerchantScene extends Phaser.Scene {
     if (row.good) {
       lines.push(`Цена: ${row.good.price}`);
       lines.push(
-        `Сегодня ещё: ${session.merchant.leftToday(row.good, now)} из ${row.good.dailyLimit}`,
+        `Сегодня ещё: ${session.merchant.leftToday(row.good, now, this.merchant)} из ${row.good.dailyLimit}`,
       );
       lines.push(`У тебя: ${countIn([session.inventory, session.safe], row.id)}`);
     } else {

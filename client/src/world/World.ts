@@ -77,6 +77,8 @@ export interface World {
   /** Грядки в порядке открытия уровнями постройки. */
   plots: Phaser.Math.Vector2[];
   /** Торговец (дом). */
+  /** Точки, где может стоять бродячий меняла (редкая встреча, T-508). */
+  wanderers: Phaser.Math.Vector2[];
   merchants: Phaser.Math.Vector2[];
   /** Боссы (арена). */
   bosses: BossSpawn[];
@@ -150,6 +152,7 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     plots: points('plot'),
     bonfires: points('bonfire'),
     merchants: points('merchant'),
+    wanderers: points('wanderer'),
     bosses: objects
       .filter((o) => o.name === 'boss')
       .map((o) => ({

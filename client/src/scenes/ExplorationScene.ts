@@ -13,6 +13,7 @@ import {
   REVIVE_HP_RATIO,
   revivalLimit,
 } from '../death/revival.ts';
+import { chosenMob, type EncounterPlan, planEncounters } from '../encounters/encounters.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { BONFIRE, BonfireView } from '../entities/BonfireView.ts';
 import { Chest } from '../entities/Chest.ts';
@@ -42,6 +43,8 @@ import { nextWindowStart } from '../locations/access.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
+import { MERCHANTS, type MerchantId } from '../merchant/Merchant.ts';
+import type { MobConfig } from '../mobs/types.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { PLAGUE, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
@@ -54,6 +57,9 @@ import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
+
+/** Плащ бродячего менялы — отличать от Брена. */
+const WANDERER_COAT = 0x5a7a6a;
 
 /** Цвет барьера арены. */
 const BARRIER_COLOR = 0x7a4a8a;
@@ -97,6 +103,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private variantNight = false;
   private mobsIncluded: boolean[] = [];
   private chestsIncluded: boolean[] = [];
+  /** Редкие встречи вылазки (PRD §9.1): избранный моб и бродячий меняла. */
+  private encounters: EncounterPlan = { chosen: null, wanderer: null };
   private nodes: ResourceNodeView[] = [];
   private plots: PlotView[] = [];
   /** Цели-действия для «Взаимодействия»: узлы ресурсов, сейф. */
@@ -142,6 +150,19 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const tags = (list: { tags: VariantTags }[]) => list.map((s) => s.tags);
     this.mobsIncluded = rollVariant(tags(this.world.mobs), pools, rng, this.variantNight);
     this.chestsIncluded = rollVariant(tags(this.world.chests), pools, rng, this.variantNight);
+    // Встречи — только в вылазке и тем же сидом: забег за вещами повторяет расклад.
+    this.encounters =
+      this.hudMode() === 'sortie'
+        ? planEncounters(
+            this.world.mobs.map((m, i) => ({
+              included: this.mobsIncluded[i] ?? false,
+              elite: isMobType(m.type) && (MOB_TYPES[m.type] as MobConfig).elite === true,
+            })),
+            this.world.wanderers.length,
+            rng,
+            this.variantNight,
+          )
+        : { chosen: null, wanderer: null };
   }
 
   /** Снимок локации с трупом, если это забег за вещами в неё. */
@@ -185,9 +206,13 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
     this.plots = this.spawnPlots();
     this.bonfires = this.spawnBonfires();
-    const merchants = this.world.merchants.map(
-      (p) => new MerchantView(this, p.x, p.y, () => this.openMerchant()),
-    );
+    const merchants = [
+      ...this.world.merchants.map(
+        (p) =>
+          new MerchantView(this, p.x, p.y, MERCHANTS.bren.name, () => this.openMerchant('bren')),
+      ),
+      ...this.spawnWanderer(),
+    ];
     this.restoreGround();
     this.spawnPickups();
     this.actionables = [
@@ -236,6 +261,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (this.runSnapshot()) {
       this.hud.toast('Забег за вещами: вход бесплатный. Зачищенное до смерти не вернулось.', 3500);
     }
+    // Редкие встречи — намёк при входе (после названия локации).
+    const hints = [
+      this.encounters.chosen !== null ? 'Здесь бродит избранный — сильнее и богаче прочих.' : '',
+      this.encounters.wanderer !== null ? 'Где-то рядом звенит тележка бродячего менялы.' : '',
+    ].filter(Boolean);
+    if (hints.length > 0) this.time.delayedCall(2500, () => this.hud.toast(hints.join('\n'), 4000));
     // Сцена уходит (смерть, выход) — окна закрываются вместе с ней.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SceneKey.Inventory);
@@ -618,9 +649,26 @@ export abstract class ExplorationScene extends Phaser.Scene {
   }
 
   /** Торговец (PRD §10): купить и продать, дневные лимиты. */
-  private openMerchant(): void {
+  private openMerchant(merchant: MerchantId): void {
     session.modalOpen = true;
-    this.scene.launch(SceneKey.Merchant);
+    this.scene.launch(SceneKey.Merchant, { merchant });
+  }
+
+  /** Бродячий меняла — редкая встреча (T-508). */
+  private spawnWanderer(): MerchantView[] {
+    const i = this.encounters.wanderer;
+    const p = i === null ? undefined : this.world.wanderers[i];
+    if (!p) return [];
+    return [
+      new MerchantView(
+        this,
+        p.x,
+        p.y,
+        MERCHANTS.wanderer.name,
+        () => this.openMerchant('wanderer'),
+        WANDERER_COAT,
+      ),
+    ];
   }
 
   private openStorage(): void {
@@ -798,6 +846,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
   }
 
+  /** Конфиг моба вылазки: стадия чумы и, если выпало, «избранный» (T-508). */
+  private mobConfig(base: MobConfig, index: number): MobConfig {
+    const scaled = scaleMob(base, this.plague);
+    return this.encounters.chosen === index ? chosenMob(scaled) : scaled;
+  }
+
   /** Придёт ли Безликий в эту вылазку и когда. `?debug&faceless` — через 12 с и днём. */
   private planFaceless(): FacelessDirector | null {
     const info = locationInfo(this.mapKey());
@@ -849,7 +903,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
       return dead.has(i) || !this.mobsIncluded[i]
         ? []
-        : [new Mob(this, pos.x, pos.y, scaleMob(MOB_TYPES[type], this.plague), ctx, i)];
+        : [new Mob(this, pos.x, pos.y, this.mobConfig(MOB_TYPES[type], i), ctx, i)];
     });
   }
 

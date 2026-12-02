@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 29,
+ "nextobjectid": 32,
  "layers": [
   {
    "id": 1,
@@ -4614,6 +4614,42 @@
      "width": 0,
      "x": 808,
      "y": 520
+    },
+    {
+     "height": 0,
+     "id": 29,
+     "name": "wanderer",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 392,
+     "y": 488
+    },
+    {
+     "height": 0,
+     "id": 30,
+     "name": "wanderer",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 696,
+     "y": 104
+    },
+    {
+     "height": 0,
+     "id": 31,
+     "name": "wanderer",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 232,
+     "y": 200
     }
    ]
   }

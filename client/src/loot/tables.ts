@@ -157,6 +157,20 @@ export const LOOT_TABLES = {
       { item: 'mana_draught', weight: 20, min: 1, max: 2 },
     ],
   },
+  /** Избранный (редкая встреча, PRD §9.1): «опасный, с хорошим лутом». */
+  chosen: {
+    guaranteed: [{ item: 'coins', min: 15, max: 25 }],
+    rolls: 2,
+    entries: [
+      { item: 'iron_ingot', weight: 30, min: 1, max: 2 },
+      { item: 'revival_talisman', weight: 15 },
+      { item: 'mana_draught', weight: 20 },
+      { item: 'antidote', weight: 20 },
+      { item: 'rune_purify', weight: 5 },
+      { item: 'rune_ward', weight: 5 },
+      { item: 'rune_mend', weight: 5 },
+    ],
+  },
 } satisfies Record<string, LootTable>;
 
 export type LootTableId = keyof typeof LOOT_TABLES;
