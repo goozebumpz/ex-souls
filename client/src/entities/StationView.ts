@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { BOSSES } from '../boss/keeper.ts';
 import { formatCost } from '../crafting/recipes.ts';
-import { BUILDINGS, type BuildingKind } from '../home/buildings.ts';
+import { BUILDINGS, type BuildingConfig, type BuildingKind } from '../home/buildings.ts';
 import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
 import type { Actionable, ActionPrompt } from './Actionable.ts';
@@ -51,6 +52,8 @@ export class StationView extends Phaser.GameObjects.Sprite implements Actionable
     if (session.buildings.built(this.building)) return { text: this.label, actionable: true };
     // «Кухня: построить — …»: имя в именительном, без склонения.
     const { name } = BUILDINGS[this.building];
+    const locked = this.lockedReason();
+    if (locked) return { text: `${name}: ${locked}`, actionable: false };
     const cost = session.buildings.next(this.building)?.cost ?? [];
     const check = session.buildings.check(this.building, [session.safe, session.inventory]);
     return {
@@ -64,10 +67,19 @@ export class StationView extends Phaser.GameObjects.Sprite implements Actionable
       this.onOpen();
       return;
     }
+    if (this.lockedReason()) return;
     if (session.upgradeBuilding(this.building)) {
       this.refresh();
       this.onBuilt(BUILDINGS[this.building].name);
     }
+  }
+
+  /** Постройка ждёт победы над боссом (алтарь, PRD §7.1). */
+  private lockedReason(): string | null {
+    const cfg: BuildingConfig = BUILDINGS[this.building];
+    const boss = cfg.requiresBoss;
+    if (!boss || session.bossesDefeated.has(boss)) return null;
+    return `откроется после победы над: ${BOSSES[boss]?.name ?? boss}`;
   }
 
   /** Непостроенное — полупрозрачный силуэт на фундаменте; тело не мешает ходить. */

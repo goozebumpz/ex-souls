@@ -30,6 +30,12 @@ export interface ChestSpawn {
   tags: VariantTags;
 }
 
+export interface BossSpawn {
+  pos: Phaser.Math.Vector2;
+  /** Тип босса из свойства `type` (boss/keeper.ts). */
+  type: string;
+}
+
 /** Предмет, лежащий на карте в определённом месте (записки и т. п.). */
 export interface PickupSpawn {
   pos: Phaser.Math.Vector2;
@@ -70,6 +76,10 @@ export interface World {
   gardens: Phaser.Math.Vector2[];
   /** Грядки в порядке открытия уровнями постройки. */
   plots: Phaser.Math.Vector2[];
+  /** Боссы (арена). */
+  bosses: BossSpawn[];
+  /** Барьер арены (PRD §6): прямоугольники, которые закрываются, когда босс заметил игрока. */
+  barriers: Phaser.Geom.Rectangle[];
   /** Предметы на карте: записки лора (PRD §11). */
   pickups: PickupSpawn[];
   /** Костры с чистым огнём (в локациях). */
@@ -137,6 +147,15 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     gardens: points('garden'),
     plots: points('plot'),
     bonfires: points('bonfire'),
+    bosses: objects
+      .filter((o) => o.name === 'boss')
+      .map((o) => ({
+        pos: new Phaser.Math.Vector2(o.x, o.y),
+        type: String(readProperty(o, 'type') ?? 'keeper'),
+      })),
+    barriers: objects
+      .filter((o) => o.name === 'barrier')
+      .map((o) => new Phaser.Geom.Rectangle(o.x ?? 0, o.y ?? 0, o.width ?? 0, o.height ?? 0)),
     pickups: objects
       .filter((o) => o.name === 'pickup')
       .map((o) => ({

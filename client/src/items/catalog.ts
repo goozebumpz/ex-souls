@@ -281,6 +281,24 @@ export const ITEMS = {
     glyph: 'ЗК',
     damage: 18,
   },
+  keeper_essence: {
+    kind: 'resource',
+    name: 'Эссенция Хранителя',
+    description:
+      'Сгусток холодного света из груди Хранителя. Пахнет колодезной водой. Нужна для рун Очищения высшего ранга.',
+    stack: 10,
+    color: 0x9fd0e0,
+    glyph: 'ЭХ',
+  },
+  cure_shard_1: {
+    kind: 'lore',
+    name: 'Рецепт Лекарства (осколок 1)',
+    description:
+      'Обрывок страницы: «…чистая соль, зола из живого огня и вода, которую не черпали…». Остальное сгорело. Хранитель берёг это до конца.',
+    stack: 1,
+    color: 0xe0d8b0,
+    glyph: 'Рц',
+  },
   rune_purify: RUNE_PURIFY,
   rune_purify_2: rankedRune(RUNE_PURIFY, 2),
   rune_purify_3: rankedRune(RUNE_PURIFY, 3),

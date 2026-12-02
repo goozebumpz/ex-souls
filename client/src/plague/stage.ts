@@ -32,18 +32,34 @@ export const STAGE_EFFECTS: readonly StageEffects[] = [
   { name: 'Разгорается', infection: 1.4, mobHp: 1.3, mobDamage: 1.2 },
 ];
 
-/** Стадия на момент `nowMs`; `rollbacks` — сколько стадий откатили победы над боссами. */
-export function plagueStage(nowMs: number, rollbacks = 0): number {
-  const grown = Math.floor((nowMs - PLAGUE.epochMs) / PLAGUE.stageEveryMs);
-  return Math.min(PLAGUE.maxStage, Math.max(0, grown - rollbacks));
+/** Победы над боссами, которые ещё откатывают стадию: каждая — на 1 стадию на один период роста. */
+export function activeRollbacks(victories: readonly number[], nowMs: number): number[] {
+  return victories.filter((t) => t <= nowMs && nowMs - t < PLAGUE.stageEveryMs);
 }
 
-/** Через сколько мс стадия вырастет; null — уже максимум. */
-export function msToNextStage(nowMs: number, rollbacks = 0): number | null {
-  if (plagueStage(nowMs, rollbacks) >= PLAGUE.maxStage) return null;
+/**
+ * Стадия на момент `nowMs`. `victories` — моменты побед над боссами (PRD §5.2: победа откатывает
+ * стадию на 1 и даёт паузу — здесь на один период, потом рост продолжается).
+ */
+export function plagueStage(nowMs: number, victories: readonly number[] = []): number {
+  const grown = Math.min(
+    PLAGUE.maxStage,
+    Math.floor((nowMs - PLAGUE.epochMs) / PLAGUE.stageEveryMs),
+  );
+  return Math.max(0, grown - activeRollbacks(victories, nowMs).length);
+}
+
+/** Через сколько мс стадия вырастет (рост мира или конец отката); null — не вырастет. */
+export function msToNextStage(nowMs: number, victories: readonly number[] = []): number | null {
+  const options: number[] = [];
   const since = nowMs - PLAGUE.epochMs;
-  if (since < 0) return -since;
-  return PLAGUE.stageEveryMs - (since % PLAGUE.stageEveryMs);
+  const grown = Math.floor(since / PLAGUE.stageEveryMs);
+  if (since < 0) options.push(-since);
+  else if (grown < PLAGUE.maxStage)
+    options.push(PLAGUE.stageEveryMs - (since % PLAGUE.stageEveryMs));
+  for (const t of activeRollbacks(victories, nowMs)) options.push(t + PLAGUE.stageEveryMs - nowMs);
+  if (plagueStage(nowMs, victories) >= PLAGUE.maxStage || options.length === 0) return null;
+  return Math.min(...options);
 }
 
 export function stageEffects(stage: number): StageEffects {
@@ -52,9 +68,13 @@ export function stageEffects(stage: number): StageEffects {
 }
 
 /** «Чума мира: 1 · Ползёт — рост через 2 д 5 ч» — для дома и экрана выбора. */
-export function describeStage(nowMs: number, formatLong: (ms: number) => string): string {
-  const stage = plagueStage(nowMs);
-  const next = msToNextStage(nowMs);
+export function describeStage(
+  nowMs: number,
+  formatLong: (ms: number) => string,
+  victories: readonly number[] = [],
+): string {
+  const stage = plagueStage(nowMs, victories);
+  const next = msToNextStage(nowMs, victories);
   const head = `Чума мира: ${stage} · ${stageEffects(stage).name}`;
   return next === null ? head : `${head} — рост через ${formatLong(next)}`;
 }

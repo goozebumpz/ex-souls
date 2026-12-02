@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { Boss } from '../boss/Boss.ts';
+import { BOSSES } from '../boss/keeper.ts';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
@@ -15,7 +17,7 @@ import { LootPile } from '../entities/LootPile.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
 import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
 import { PlotView } from '../entities/PlotView.ts';
-import { Projectile } from '../entities/Projectile.ts';
+import { Projectile, type ProjectileSpec } from '../entities/Projectile.ts';
 import { ResourceNodeView } from '../entities/ResourceNodeView.ts';
 import { SafeView } from '../entities/SafeView.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
@@ -34,15 +36,19 @@ import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts
 import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
-import { plagueStage, scaleMob, stageEffects } from '../plague/stage.ts';
+import { PLAGUE, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { emptyLootWeight, NIGHT, nightFactor, nightScale } from '../time/dayNight.ts';
+import { formatLongDuration } from '../ui/format.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 import { fadeIn, fadeToScene } from './transition.ts';
+
+/** Цвет барьера арены. */
+const BARRIER_COLOR = 0x7a4a8a;
 
 /** Вспышка талисмана воскрешения. */
 const REVIVE_COLOR = 0xd0b060;
@@ -69,6 +75,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   /** Безликий этой вылазки (PRD §5.4); дома — нет. */
   private faceless: FacelessDirector | null = null;
   private bonfires: BonfireView[] = [];
+  /** Босс арены (PRD §6) и барьер, который закрывается на время боя. */
+  private boss: Boss | null = null;
+  private barrierWalls: Phaser.GameObjects.Rectangle[] = [];
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
@@ -133,7 +142,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   create(): void {
     fadeIn(this);
-    this.plague = plagueStage(clock.now());
+    this.plague = session.plagueStage(clock.now());
     this.world = createWorld(this, this.tilemapKey());
     this.rollVariant();
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
@@ -192,7 +201,17 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
     this.physics.add.collider(this.mobs, this.mobs);
-    this.hittables = [...dummies, ...this.sparrings, ...this.mobs];
+    this.boss = this.spawnBoss();
+    if (this.boss) {
+      this.physics.add.collider(this.player, this.boss);
+      this.physics.add.collider(this.boss, [this.world.walls, ...obstacles]);
+    }
+    this.hittables = [
+      ...dummies,
+      ...this.sparrings,
+      ...this.mobs,
+      ...(this.boss ? [this.boss] : []),
+    ];
     this.hud = new Hud(this, this.hudMode());
     this.setupInfection();
     this.prompt = addText(this, 0, 0, '', { color: COLORS.accent }).setDepth(60);
@@ -224,11 +243,18 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
     for (const mob of this.mobs) mob.tick(delta);
+    this.boss?.tick(delta);
     this.faceless?.update(delta);
     for (const projectile of this.projectiles) projectile.tick(delta);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.resolvePlayerHits();
     this.hud.update(this.player, delta);
+    const boss = this.boss;
+    this.hud.setBoss(
+      boss?.isAlive() && boss.brain.engaged
+        ? { name: boss.cfg.name, ratio: boss.health.ratio }
+        : null,
+    );
     if (!session.modalOpen && input.justPressed('inventory')) {
       input.consume('inventory');
       session.modalOpen = true;
@@ -639,6 +665,60 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
   }
 
+  /** Снаряд гаснет о стены и деревья, над водой пролетает. */
+  private fireProjectile(spec: ProjectileSpec): void {
+    const { walls } = this.world;
+    const blocks = (x: number, y: number) =>
+      Boolean(walls.getTileAtWorldXY(x, y)?.properties?.opaque);
+    this.projectiles.push(new Projectile(this, spec, this.player, blocks));
+  }
+
+  /** Босс арены (PRD §6): барьер на время боя, награды и откат чумы за победу. */
+  private spawnBoss(): Boss | null {
+    const spawn = this.world.bosses[0];
+    if (!spawn) return null;
+    const cfg = BOSSES[spawn.type];
+    if (!cfg) throw new Error(`Unknown boss "${spawn.type}" on map "${this.mapKey()}"`);
+    return new Boss(this, spawn.pos.x, spawn.pos.y, cfg, {
+      target: this.player,
+      nav: this.world.nav,
+      fireProjectile: (spec) => this.fireProjectile(spec),
+      onEngaged: () => this.closeBarrier(),
+      onPhase: (line) => this.hud.toast(line, 3000),
+      onDefeated: (b) => this.onBossDefeated(b),
+    });
+  }
+
+  private closeBarrier(): void {
+    for (const rect of this.world.barriers) {
+      const wall = this.add
+        .rectangle(rect.centerX, rect.centerY, rect.width, rect.height, BARRIER_COLOR, 0.45)
+        .setStrokeStyle(1, BARRIER_COLOR, 0.9)
+        .setDepth(6);
+      this.physics.add.existing(wall, true);
+      this.physics.add.collider(this.player, wall);
+      this.tweens.add({ targets: wall, alpha: 0.25, duration: 600, yoyo: true, repeat: -1 });
+      this.barrierWalls.push(wall);
+    }
+    if (this.world.barriers.length > 0) this.hud.toast('Позади сомкнулась стена Тлена.', 2500);
+  }
+
+  private onBossDefeated(boss: Boss): void {
+    for (const wall of this.barrierWalls) wall.destroy();
+    this.barrierWalls = [];
+    const stacks = rollLoot(LOOT_TABLES.boss_keeper);
+    // Осколок рецепта — один на игрока (лор, PRD §5.5).
+    if (countIn([session.inventory, session.safe], 'cure_shard_1') === 0)
+      stacks.push({ id: 'cure_shard_1', count: 1 });
+    this.spawnPile(boss.x, boss.y, stacks, `Добыча: ${boss.cfg.name}`);
+    session.recordBossVictory(boss.cfg.id, clock.now());
+    this.cameras.main.flash(400, 200, 220, 230);
+    this.hud.toast(
+      `${boss.cfg.name} пал. Тлен отступил: стадия чумы ниже на ${formatLongDuration(PLAGUE.stageEveryMs)}.`,
+      4500,
+    );
+  }
+
   /** Придёт ли Безликий в эту вылазку и когда. `?debug&faceless` — через 12 с и днём. */
   private planFaceless(): FacelessDirector | null {
     const info = locationInfo(this.mapKey());
@@ -667,12 +747,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       target: this.player,
       nav,
       canSee: (a, b) => hasLineOfSight(walls, a, b),
-      fireProjectile: (spec) => {
-        // Снаряд гаснет о стены и деревья, над водой пролетает.
-        const blocks = (x: number, y: number) =>
-          Boolean(walls.getTileAtWorldXY(x, y)?.properties?.opaque);
-        this.projectiles.push(new Projectile(this, spec, this.player, blocks));
-      },
+      fireProjectile: (spec) => this.fireProjectile(spec),
       dropLoot: (mob) => {
         this.spawnPile(
           mob.x,

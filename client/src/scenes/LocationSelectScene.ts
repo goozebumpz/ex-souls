@@ -7,7 +7,7 @@ import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { type LocationAccess, locationAccess } from '../locations/access.ts';
 import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts';
-import { plagueStage, stageEffectsText } from '../plague/stage.ts';
+import { stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { dayPhase, describePhase, NIGHT } from '../time/dayNight.ts';
@@ -185,8 +185,8 @@ export class LocationSelectScene extends Phaser.Scene {
       `Заражение: 100% за ${info.infectionMinutesToFull} мин`,
       `Награда: ${info.reward}`,
       revivalLine(info.difficulty),
-      `Стадия чумы ${plagueStage(now)}: ${stageEffectsText(plagueStage(now))}`,
-      facelessLine(info.faceless, info.difficulty, plagueStage(now)),
+      `Стадия чумы ${session.plagueStage(now)}: ${stageEffectsText(session.plagueStage(now))}`,
+      facelessLine(info.faceless, info.difficulty, session.plagueStage(now)),
       ...corpseRuleLine(info.unlock.kind === 'dailyWindow'),
       dayPhase(now).night
         ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`

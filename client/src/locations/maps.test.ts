@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BOSSES } from '../boss/keeper.ts';
 import { isItemId } from '../items/catalog.ts';
 import { isLootTableId } from '../loot/tables.ts';
 import { isMobType } from '../mobs/types.ts';
@@ -29,12 +30,14 @@ function load(map: string) {
 
 describe('Карты играбельных локаций', () => {
   for (const id of LOCATION_IDS.filter((l) => LOCATIONS[l].playable)) {
-    it(`${id}: объекты валидны, выходов не меньше двух (PRD §5.4)`, () => {
+    it(`${id}: объекты валидны; где ходит Безликий — не меньше двух выходов (PRD §5.4)`, () => {
       const { objects, blocked } = load(LOCATIONS[id].map);
       expect(objects.filter((o) => o.name === 'spawn')).toHaveLength(1);
-      expect(objects.filter((o) => o.name === 'exit').length).toBeGreaterThanOrEqual(2);
+      const exits = objects.filter((o) => o.name === 'exit').length;
+      expect(exits).toBeGreaterThanOrEqual(LOCATIONS[id].faceless ? 2 : 1);
       for (const o of objects) {
-        if (o.name === 'exit') continue;
+        if (o.name === 'exit' || o.name === 'barrier') continue;
+        if (o.name === 'boss') expect(BOSSES[String(prop(o, 'type'))], 'boss type').toBeDefined();
         expect(blocked(o), `${o.name} at ${o.x},${o.y} on a wall`).toBe(false);
         if (o.name === 'mob')
           expect(isMobType(String(prop(o, 'type'))), String(prop(o, 'type'))).toBe(true);

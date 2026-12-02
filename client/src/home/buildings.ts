@@ -15,6 +15,8 @@ export interface BuildingConfig {
   levels: BuildingLevel[];
   /** Построено с самого начала (уровень 1 бесплатно). */
   startBuilt: boolean;
+  /** Строится только после победы над этим боссом (PRD §7.1). */
+  requiresBoss?: string;
 }
 
 /**
@@ -124,9 +126,10 @@ export const BUILDINGS = {
   altar: {
     name: 'Алтарь рун',
     startBuilt: false,
+    requiresBoss: 'keeper',
     levels: [
       {
-        // PRD §7.1: алтарь открывается после босса 1 — условие добавится с боссом (T-504).
+        // PRD §7.1: алтарь открывается после победы над Чумным хранителем.
         cost: [
           { item: 'stone', count: 10 },
           { item: 'iron_ingot', count: 3 },

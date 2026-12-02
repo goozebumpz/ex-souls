@@ -86,6 +86,8 @@ describe('Ранги рун (T-403)', () => {
     safe.add('rune_ward', 1);
     safe.add('iron_ingot', 6);
     safe.add('herb', 9);
+    // Ранг 3 — с эссенцией Хранителя (босс, T-504).
+    safe.add('keeper_essence', 1);
     const inv = new Inventory(5);
     const up2 = ALTAR_RECIPES.rune_ward_2;
     const up3 = ALTAR_RECIPES.rune_ward_3;

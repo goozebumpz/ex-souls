@@ -8,6 +8,7 @@ import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory, type Stack } from '../items/Inventory.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
+import { activeRollbacks, plagueStage } from '../plague/stage.ts';
 import { clock } from '../time/clock.ts';
 import { type LocalSave, loadLocalSave, type PlayerSave, writeLocalSave } from './localSave.ts';
 import { Meter } from './Meter.ts';
@@ -45,6 +46,23 @@ export class GameSession {
   modalOpen = false;
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
   corpse: CorpseState | null = null;
+  /** Побеждённые боссы (открывают алтарь и т. п.). */
+  readonly bossesDefeated = new Set<string>(this.loaded?.progress?.bosses ?? []);
+  /** Моменты побед над боссами: каждая откатывает стадию чумы на период (PRD §5.2). */
+  plagueVictories: number[] = [...(this.loaded?.progress?.victories ?? [])];
+
+  /** Стадия чумы мира с учётом побед над боссами. */
+  plagueStage(nowMs: number): number {
+    return plagueStage(nowMs, this.plagueVictories);
+  }
+
+  /** Победа над боссом: отметка и откат стадии чумы. */
+  recordBossVictory(bossId: string, nowMs: number): void {
+    this.bossesDefeated.add(bossId);
+    // Старые победы, которые уже не действуют, не храним.
+    this.plagueVictories = [...activeRollbacks(this.plagueVictories, nowMs), nowMs];
+    this.persist();
+  }
 
   /** Останки во временной локации истекли (окно открылось снова) — исчезают. true — исчезли. */
   expireCorpse(nowMs: number): boolean {
@@ -91,6 +109,7 @@ export class GameSession {
       buildings: this.buildings.toSave(),
       garden: this.garden.toSave(),
       foodBuff: this.foodBuff.toSave(now),
+      progress: { bosses: [...this.bossesDefeated], victories: this.plagueVictories },
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,

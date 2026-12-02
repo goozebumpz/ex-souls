@@ -124,6 +124,21 @@ export const LOOT_TABLES = {
       { item: 'mana_draught', weight: 20, min: 1, max: 2 },
     ],
   },
+  /** Чумной хранитель (PRD §6): эссенция — для рун ранга III; плюс хороший лут. */
+  boss_keeper: {
+    guaranteed: [
+      { item: 'keeper_essence', min: 1, max: 2 },
+      { item: 'iron_ingot', min: 3, max: 4 },
+    ],
+    rolls: 2,
+    entries: [
+      { item: 'revival_talisman', weight: 25 },
+      { item: 'ash_blade', weight: 15 },
+      { item: 'rune_mend', weight: 20 },
+      { item: 'rune_ward', weight: 20 },
+      { item: 'mana_draught', weight: 20, min: 1, max: 2 },
+    ],
+  },
 } satisfies Record<string, LootTable>;
 
 export type LootTableId = keyof typeof LOOT_TABLES;

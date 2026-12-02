@@ -13,6 +13,10 @@ import { formatDuration, formatLongDuration } from './format.ts';
 import { TrailValue } from './TrailValue.ts';
 import { addText } from './text.ts';
 
+/** Полоска HP босса: вверху по центру. */
+const BOSS_Y = 26;
+const BOSS_WIDTH = 200;
+
 /** home — дома (энергия, без заражения); sortie — вылазка (заражение, без энергии). */
 export type HudMode = 'home' | 'sortie';
 
@@ -62,6 +66,9 @@ export class Hud {
   private readonly plagueText: Phaser.GameObjects.Text | null;
   /** Фаза дня (PRD §5.3): дома — для планирования вылазки, в вылазке — сколько до рассвета. */
   private readonly phaseText: Phaser.GameObjects.Text;
+  /** Имя босса над его полоской HP (PRD §6). */
+  private readonly bossName: Phaser.GameObjects.Text;
+  private boss: { name: string; ratio: number } | null = null;
   private readonly toastText: Phaser.GameObjects.Text;
   private readonly buffText: Phaser.GameObjects.Text;
   private readonly runeGlyphs: Phaser.GameObjects.Text[];
@@ -111,6 +118,7 @@ export class Hud {
         color: COLORS.textDim,
       }),
     );
+    this.bossName = fixed(addText(scene, GAME_WIDTH / 2, BOSS_Y - 7, '', { color: COLORS.text }));
     // Баф от еды — под шкалами (в вылазке ниже заражения).
     this.buffText = fixed(
       addText(scene, X, mode === 'sortie' ? 36 : 30, '', { originX: 0, color: COLORS.accent }),
@@ -159,6 +167,7 @@ export class Hud {
     const buff = session.foodBuff.active(clock.now());
     this.buffText.setText(buff ? `${BUFFS[buff.kind].name} · ${formatDuration(buff.msLeft)}` : '');
     this.drawQuickSlots(dtMs);
+    this.drawBoss();
     this.drawRunes(vitals);
   }
 
@@ -194,6 +203,20 @@ export class Hud {
     for (const t of INFECTION_THRESHOLDS) this.g.fillRect(X + width * t, y - 1, 1, 5);
   }
 
+  /** Полоска босса вверху по центру; null — боя нет. */
+  setBoss(boss: { name: string; ratio: number } | null): void {
+    this.boss = boss;
+  }
+
+  private drawBoss(): void {
+    const boss = this.boss;
+    this.bossName.setText(boss?.name ?? '');
+    if (!boss) return;
+    const x = (GAME_WIDTH - BOSS_WIDTH) / 2;
+    this.g.fillStyle(COLORS.barBackground, 0.85).fillRect(x - 1, BOSS_Y - 1, BOSS_WIDTH + 2, 5);
+    this.g.fillStyle(COLORS.hp, 1).fillRect(x, BOSS_Y, BOSS_WIDTH * Math.max(0, boss.ratio), 3);
+  }
+
   private drawPhase(): void {
     const now = clock.now();
     const night = dayPhase(now).night;
@@ -212,7 +235,7 @@ export class Hud {
     this.harvestText?.setText(
       `Сбор сегодня ${home.harvestsToday(now)}/${home.dailyLimit} · сброс через ${formatDuration(home.msToDailyReset(now))}`,
     );
-    this.plagueText?.setText(describeStage(now, formatLongDuration));
+    this.plagueText?.setText(describeStage(now, formatLongDuration, session.plagueVictories));
     const width = 70;
     const x = GAME_WIDTH - 8 - width;
     this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(x - 1, 16, width + 2, 4);

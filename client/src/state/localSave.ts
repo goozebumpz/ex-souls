@@ -36,6 +36,13 @@ export interface LocalSave {
   garden?: GardenSave;
   /** Баф от еды; битый отбрасывает `FoodBuff`. */
   foodBuff?: FoodBuffSave | null;
+  /** Прогресс мира: побеждённые боссы и моменты побед (откат стадии чумы, PRD §5.2). */
+  progress?: ProgressSave;
+}
+
+export interface ProgressSave {
+  bosses: string[];
+  victories: number[];
 }
 
 const KEY = 'ex-souls.save.v1';
@@ -66,10 +73,23 @@ export function loadLocalSave(): LocalSave | null {
         typeof data.buildings === 'object' && data.buildings !== null ? data.buildings : undefined,
       garden: typeof data.garden === 'object' && data.garden !== null ? data.garden : undefined,
       foodBuff: data.foodBuff ?? null,
+      progress: validProgress(data.progress),
     };
   } catch {
     return null;
   }
+}
+
+function validProgress(value: unknown): ProgressSave {
+  const p = (typeof value === 'object' && value !== null ? value : {}) as Partial<ProgressSave>;
+  return {
+    bosses: Array.isArray(p.bosses)
+      ? p.bosses.filter((b): b is string => typeof b === 'string')
+      : [],
+    victories: Array.isArray(p.victories)
+      ? p.victories.filter((t): t is number => typeof t === 'number' && Number.isFinite(t))
+      : [],
+  };
 }
 
 export function writeLocalSave(save: LocalSave): void {

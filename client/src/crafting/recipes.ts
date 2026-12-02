@@ -12,7 +12,7 @@ export function formatCost(cost: Ingredient[], nameOf: (id: ItemId) => string): 
 
 /**
  * Улучшение руны (T-403, PRD §8): руна предыдущего ранга + ресурсы → руна следующего ранга.
- * Ранг 3 — на алтаре ур. 2. Позже — с эссенциями боссов (T-504).
+ * Ранг 3 — на алтаре ур. 2 и с эссенцией Хранителя (PRD §8: «ресурсы и эссенции боссов»).
  */
 function runeUpgrade(from: ItemId, to: ItemId, rank: 2 | 3): Recipe {
   const cost = RUNE_UPGRADE_COST[rank];
@@ -23,6 +23,7 @@ function runeUpgrade(from: ItemId, to: ItemId, rank: 2 | 3): Recipe {
       { item: from, count: 1 },
       { item: 'iron_ingot', count: cost.iron },
       { item: 'herb', count: cost.herb },
+      ...(rank === 3 ? [{ item: 'keeper_essence' as const, count: 1 }] : []),
     ],
     tier: rank - 1,
   };

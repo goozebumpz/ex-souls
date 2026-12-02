@@ -15,9 +15,13 @@ describe('Стадия чумы мира', () => {
     expect(plagueStage(at(50))).toBe(PLAGUE.maxStage);
   });
 
-  it('победа над боссом откатывает стадию', () => {
-    expect(plagueStage(at(2), 1)).toBe(1);
-    expect(plagueStage(at(1), 3)).toBe(0);
+  it('победа над боссом откатывает стадию на 1 на один период', () => {
+    expect(plagueStage(at(5), [at(5) - 1000])).toBe(1);
+    expect(plagueStage(at(1), [at(1), at(1)])).toBe(0);
+    // Откат прошёл — стадия снова растёт.
+    expect(plagueStage(at(6) + 1000, [at(5)])).toBe(2);
+    // На максимуме после победы — время до конца отката.
+    expect(msToNextStage(at(5) + 1000, [at(5)])).toBe(T - 1000);
   });
 
   it('время до следующей стадии; на максимуме — null', () => {
