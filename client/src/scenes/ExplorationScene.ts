@@ -31,6 +31,7 @@ import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { plagueStage, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
+import { emptyLootWeight, NIGHT, nightFactor, nightScale } from '../time/dayNight.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
 import { createWorld, type Exit, hasLineOfSight, type World } from '../world/World.ts';
@@ -53,6 +54,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private projectiles: Projectile[] = [];
   private hud!: Hud;
   private vignette!: Phaser.GameObjects.Image;
+  /** Ночная тьма вокруг круга света (PRD §5.3: ночью видимость ниже). */
+  private nightShade!: Phaser.GameObjects.Image;
   /** Скорость роста заражения в этой локации, %/с (0 — дома). */
   private infectionRate = 0;
   /** Стадия чумы мира на момент входа (PRD §5.2): усиливает заражение и мобов всю вылазку. */
@@ -168,6 +171,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.tickInfection(delta);
+    this.tickNight();
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
     for (const mob of this.mobs) mob.tick(delta);
@@ -325,6 +329,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.infectionRate =
       this.hudMode() === 'sortie' && info ? ratePerSecForMinutes(info.infectionMinutesToFull) : 0;
     this.events.on(INFECTION_THRESHOLD_EVENT, (text: string) => this.hud.toast(text, 2500));
+    this.nightShade = this.add
+      .image(0, 0, 'nightShade')
+      .setScrollFactor(0)
+      .setDepth(89)
+      .setAlpha(0);
     this.vignette = this.add
       .image(0, 0, 'vignette')
       .setOrigin(0)
@@ -333,12 +342,25 @@ export abstract class ExplorationScene extends Phaser.Scene {
       .setAlpha(0);
   }
 
+  /** Тьма нарастает в сумерках; дома у очага — вполовину. */
+  private tickNight(): void {
+    const factor = nightFactor(clock.now());
+    const strength = this.hudMode() === 'home' ? 0.5 : 1;
+    const cam = this.cameras.main;
+    this.nightShade
+      .setPosition(this.player.x - cam.scrollX, this.player.y - cam.scrollY)
+      .setAlpha(NIGHT.darkness * strength * factor);
+  }
+
   private tickInfection(delta: number): void {
     const { infection } = session;
     if (this.infectionRate > 0) {
-      // Баф еды и стадия чумы мира; множитель ночи — T-210.
+      // Баф еды, стадия чумы мира и ночь (PRD §5.3: ×1.5, умножается на стадию).
+      const now = clock.now();
       const multiplier =
-        session.foodBuff.infectionMultiplier(clock.now()) * stageEffects(this.plague).infection;
+        session.foodBuff.infectionMultiplier(now) *
+        stageEffects(this.plague).infection *
+        nightScale(NIGHT.infection, nightFactor(now));
       const crossed = infection.tick(Math.min(delta, 50), this.infectionRate, multiplier);
       if (crossed) this.hud.toast(crossed, 2500);
     }
@@ -510,10 +532,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
         this.spawnPile(
           mob.x,
           mob.y,
-          rollLoot(LOOT_TABLES[mob.cfg.loot]),
+          rollLoot(LOOT_TABLES[mob.cfg.loot], Math.random, emptyLootWeight(clock.now())),
           `Добыча: ${mob.cfg.name}`,
         );
       },
+      detectionMultiplier: () => nightScale(NIGHT.detection, nightFactor(clock.now())),
       alertAllies: (source, radius, at) => {
         for (const mob of this.mobs) {
           if (mob === source || !mob.isAlive()) continue;

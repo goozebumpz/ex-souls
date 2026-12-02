@@ -8,6 +8,7 @@ import { SPELLS } from '../magic/spells.ts';
 import { describeStage } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
+import { dayPhase, describePhase } from '../time/dayNight.ts';
 import { formatDuration, formatLongDuration } from './format.ts';
 import { TrailValue } from './TrailValue.ts';
 import { addText } from './text.ts';
@@ -59,6 +60,8 @@ export class Hud {
   private readonly energyTimer: Phaser.GameObjects.Text | null;
   private readonly harvestText: Phaser.GameObjects.Text | null;
   private readonly plagueText: Phaser.GameObjects.Text | null;
+  /** Фаза дня (PRD §5.3): дома — для планирования вылазки, в вылазке — сколько до рассвета. */
+  private readonly phaseText: Phaser.GameObjects.Text;
   private readonly toastText: Phaser.GameObjects.Text;
   private readonly buffText: Phaser.GameObjects.Text;
   private readonly runeGlyphs: Phaser.GameObjects.Text[];
@@ -102,6 +105,12 @@ export class Hud {
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 44, '', { originX: 1, color: COLORS.infectionText }))
         : null;
+    this.phaseText = fixed(
+      addText(scene, GAME_WIDTH - 8, mode === 'home' ? 53 : 9, '', {
+        originX: 1,
+        color: COLORS.textDim,
+      }),
+    );
     // Баф от еды — под шкалами (в вылазке ниже заражения).
     this.buffText = fixed(
       addText(scene, X, mode === 'sortie' ? 36 : 30, '', { originX: 0, color: COLORS.accent }),
@@ -145,6 +154,7 @@ export class Hud {
     this.bar(20, session.mana.max * PX_PER_UNIT, 3, COLORS.mana, session.mana.ratio);
 
     if (this.mode === 'sortie') this.drawInfection(25);
+    this.drawPhase();
     if (this.energyText) this.drawEnergy();
     const buff = session.foodBuff.active(clock.now());
     this.buffText.setText(buff ? `${BUFFS[buff.kind].name} · ${formatDuration(buff.msLeft)}` : '');
@@ -182,6 +192,14 @@ export class Hud {
     // Отметки порогов: видно, сколько до следующего эффекта.
     this.g.fillStyle(COLORS.thresholdTick, 0.7);
     for (const t of INFECTION_THRESHOLDS) this.g.fillRect(X + width * t, y - 1, 1, 5);
+  }
+
+  private drawPhase(): void {
+    const now = clock.now();
+    const night = dayPhase(now).night;
+    this.phaseText
+      .setText(describePhase(now, formatDuration))
+      .setColor(night ? COLORS.manaText : COLORS.textDim);
   }
 
   private drawEnergy(): void {

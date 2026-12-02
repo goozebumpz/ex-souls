@@ -35,10 +35,29 @@ export class BootScene extends Phaser.Scene {
   /** Белый блок размером с тайл: красится через setTint в цвет нужного объекта. */
   private createPlaceholderTextures(): void {
     this.createVignette();
+    this.createNightShade();
     const g = this.make.graphics({}, false);
     g.fillStyle(0xffffff).fillRect(0, 0, TILE_SIZE, TILE_SIZE);
     g.generateTexture('block', TILE_SIZE, TILE_SIZE);
     g.destroy();
+  }
+
+  /**
+   * Ночная тьма: круг света вокруг игрока, дальше — темнота. Вдвое больше экрана: центр
+   * текстуры держится на игроке, где бы он ни был на экране.
+   */
+  private createNightShade(): void {
+    const w = GAME_WIDTH * 2;
+    const h = GAME_HEIGHT * 2;
+    const texture = this.textures.createCanvas('nightShade', w, h);
+    const ctx = texture?.getContext();
+    if (!texture || !ctx) return;
+    const gradient = ctx.createRadialGradient(w / 2, h / 2, 36, w / 2, h / 2, 130);
+    gradient.addColorStop(0, 'rgba(4, 6, 18, 0)');
+    gradient.addColorStop(1, 'rgba(4, 6, 18, 1)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    texture.refresh();
   }
 
   /** Виньетка заражения: прозрачный центр, тёмно-фиолетовые края. */

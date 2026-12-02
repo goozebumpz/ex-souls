@@ -120,8 +120,15 @@ function pickWeighted(entries: LootEntry[], pick: number): LootEntry | undefined
   return entries.at(-1);
 }
 
-/** Бросает таблицу. Одинаковые предметы складываются в одну запись. */
-export function rollLoot(table: LootTable, rng: () => number = Math.random): Stack[] {
+/**
+ * Бросает таблицу. Одинаковые предметы складываются в одну запись. `emptyWeight` — множитель веса
+ * пустых записей (ночью < 1: выпадает чаще).
+ */
+export function rollLoot(
+  table: LootTable,
+  rng: () => number = Math.random,
+  emptyWeight = 1,
+): Stack[] {
   const result = new Map<ItemId, number>();
   const put = (id: ItemId, count: number) => result.set(id, (result.get(id) ?? 0) + count);
 
@@ -132,9 +139,13 @@ export function rollLoot(table: LootTable, rng: () => number = Math.random): Sta
   const rolls = Array.isArray(table.rolls)
     ? randInt(table.rolls[0], table.rolls[1], rng)
     : table.rolls;
-  const total = table.entries.reduce((sum, e) => sum + e.weight, 0);
+  const entries =
+    emptyWeight === 1
+      ? table.entries
+      : table.entries.map((e) => (e.item ? e : { ...e, weight: e.weight * emptyWeight }));
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
   for (let i = 0; i < rolls && total > 0; i++) {
-    const entry = pickWeighted(table.entries, rng() * total);
+    const entry = pickWeighted(entries, rng() * total);
     if (entry?.item) put(entry.item, randInt(entry.min ?? 1, entry.max ?? entry.min ?? 1, rng));
   }
 

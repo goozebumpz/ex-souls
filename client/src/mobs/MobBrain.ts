@@ -25,7 +25,7 @@ export interface MobPerception {
   target: Vector | null;
   /** Есть ли прямая видимость до цели. */
   canSee: boolean;
-  /** Множитель радиуса обнаружения (ночь — T-210). */
+  /** Множитель радиуса обнаружения (ночь, PRD §5.3). */
   detectionMultiplier?: number;
 }
 

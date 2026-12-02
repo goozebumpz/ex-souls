@@ -23,6 +23,13 @@ describe('rollLoot', () => {
     expect(rollLoot(table, seq(0.9, 0.95))).toEqual([{ id: 'wood', count: 2 }]);
   });
 
+  it('ночью пустые броски реже: вес «ничего» умножается', () => {
+    const one: LootTable = { ...table, rolls: 1 };
+    // 0.4 днём (из 100) — «ничего»; ночью веса 30/30/20, 0.4·80 = 32 — трава.
+    expect(rollLoot(one, seq(0.4, 0))).toEqual([]);
+    expect(rollLoot(one, seq(0.4, 0), 0.6)).toEqual([{ id: 'herb', count: 1 }]);
+  });
+
   it('пустой результат, если выпало «ничего»', () => {
     expect(rollLoot(table, seq(0.1))).toEqual([]);
   });

@@ -9,6 +9,7 @@ import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts
 import { plagueStage, stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
+import { dayPhase, describePhase, NIGHT } from '../time/dayNight.ts';
 import { formatDuration } from '../ui/format.ts';
 import { foodInInventory, notEnoughEnergyText } from '../ui/Hud.ts';
 import { bindDeviceText } from '../ui/hint.ts';
@@ -183,6 +184,9 @@ export class LocationSelectScene extends Phaser.Scene {
       `Награда: ${info.reward}`,
       revivalLine(info.difficulty),
       `Стадия чумы ${plagueStage(now)}: ${stageEffectsText(plagueStage(now))}`,
+      dayPhase(now).night
+        ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`
+        : describePhase(now, formatDuration),
       '',
       accessLine(access),
     ];

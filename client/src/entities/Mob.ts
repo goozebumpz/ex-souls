@@ -36,6 +36,8 @@ export interface MobContext {
   alertAllies(source: Mob, radius: number, at: Vector): void;
   /** Моб умер — бросить его таблицу дропа. */
   dropLoot(source: Mob): void;
+  /** Множитель радиуса обнаружения: ночью мобы замечают дальше (PRD §5.3). */
+  detectionMultiplier(): number;
 }
 
 /** Моб: ИИ из MobBrain, физика Phaser, HP, анонс и атака (удар, рывок или выстрел). */
@@ -98,13 +100,16 @@ export class Mob extends Phaser.Physics.Arcade.Sprite implements Hittable {
     const targetPos = target.isAlive() ? { x: target.x, y: target.y } : null;
     // Дальность обзора — два радиуса агро: убежавшего дальше игрока моб перестаёт видеть
     // и через loseTargetMs теряет. Заодно не проверяем видимость до далёких целей.
+    const detection = this.ctx.detectionMultiplier();
     const near =
       targetPos &&
-      Math.hypot(targetPos.x - self.x, targetPos.y - self.y) <= this.cfg.aggroRadius * 2;
+      Math.hypot(targetPos.x - self.x, targetPos.y - self.y) <=
+        this.cfg.aggroRadius * 2 * detection;
     const intent = this.brain.update(dt, {
       self,
       target: targetPos,
       canSee: targetPos !== null && !!near && this.ctx.canSee(self, targetPos),
+      detectionMultiplier: detection,
     });
 
     this.setVelocity(intent.move.x * intent.speed, intent.move.y * intent.speed);
