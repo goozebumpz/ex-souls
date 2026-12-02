@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
+import { applyGameConfig } from '@ex-souls/shared/config/gameConfig.ts';
 import { buildApp } from './app.ts';
+import { ensureDefaultConfig } from './config/store.ts';
 import { openDatabase } from './db/database.ts';
 import { migrateToLatest } from './db/migrations.ts';
 
@@ -16,10 +18,14 @@ const dbPath =
 
 const db = openDatabase(dbPath);
 const applied = await migrateToLatest(db);
+// Конфиг игры (T-604): активная версия — в правила сервера (вход, энергия, условия).
+const config = await ensureDefaultConfig(db, Date.now());
+const configReport = applyGameConfig(config.data);
 // Режим разработки (`pnpm dev`): отладочные возможности вроде «включить для теста».
 const allowDebug = process.env.EX_SOULS_DEV === '1';
 const app = buildApp({ db, now: () => Date.now(), logger: true, allowDebug });
 if (applied.length > 0) app.log.info({ applied }, 'migrations applied');
+app.log.info({ version: config.version, skipped: configReport.skipped }, 'game config applied');
 
 const shutdown = async () => {
   await app.close();

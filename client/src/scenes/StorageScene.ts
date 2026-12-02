@@ -1,8 +1,8 @@
+import { formatCost } from '@ex-souls/shared/crafting/recipes.ts';
 import { item } from '@ex-souls/shared/items/catalog.ts';
 import type { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
-import { formatCost } from '../crafting/recipes.ts';
 import { input } from '../input/index.ts';
 import { itemStats } from '../items/describe.ts';
 import { transferAll, transferStack } from '../items/transfer.ts';

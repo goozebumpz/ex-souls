@@ -37,6 +37,15 @@ export interface Database {
     value_json: string;
     updated_at: number;
   };
+  /** Версии конфига игры (T-604): активна одна; откат — T-607, редактор — админка. */
+  configs: {
+    id: Generated<number>;
+    version: number;
+    data_json: string;
+    comment: string;
+    created_at: number;
+    active: number;
+  };
   /** Телеметрия (T-606). */
   events: {
     id: Generated<number>;

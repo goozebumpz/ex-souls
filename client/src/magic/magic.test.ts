@@ -1,9 +1,9 @@
+import { ALTAR_RECIPES } from '@ex-souls/shared/crafting/recipes.ts';
 import { item } from '@ex-souls/shared/items/catalog.ts';
 import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { MAX_RUNE_RANK, SPELLS, spellEffect } from '@ex-souls/shared/magic/spells.ts';
 import { describe, expect, it } from 'vitest';
 import { checkCraft, craft } from '../crafting/craft.ts';
-import { ALTAR_RECIPES } from '../crafting/recipes.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { RuneCaster } from './RuneCaster.ts';
 

@@ -4,7 +4,7 @@ import {
   KITCHEN_RECIPES,
   type Recipe,
   WORKBENCH_RECIPES,
-} from './recipes.ts';
+} from '@ex-souls/shared/crafting/recipes.ts';
 
 export interface StationConfig {
   /** Заголовок окна. */

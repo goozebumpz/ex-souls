@@ -1,6 +1,6 @@
+import { formatCost } from '@ex-souls/shared/crafting/recipes.ts';
 import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
-import { formatCost } from '../crafting/recipes.ts';
 import { BUILDINGS } from '../home/buildings.ts';
 import { session } from '../state/session.ts';
 import type { Actionable, ActionPrompt } from './Actionable.ts';

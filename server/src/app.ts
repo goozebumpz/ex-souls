@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import type { Database } from './db/schema.ts';
 import { accountRoutes } from './routes/account.ts';
+import { configRoutes } from './routes/config.ts';
 import { sortieRoutes } from './routes/sortie.ts';
 
 export interface AppDeps {
@@ -49,6 +50,7 @@ export function buildApp({
   );
   app.register(accountRoutes(db, now), { prefix: '/api' });
   app.register(sortieRoutes(db, now, allowDebug), { prefix: '/api' });
+  app.register(configRoutes(db), { prefix: '/api' });
 
   app.addHook('onClose', async () => {
     await db.destroy();

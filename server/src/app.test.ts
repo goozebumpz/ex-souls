@@ -43,10 +43,10 @@ describe('Сервер: каркас', () => {
     const { db } = await setup();
     const tables = await db.introspection.getTables();
     expect(tables.map((t) => t.name).sort()).toEqual(
-      ['accounts', 'events', 'profiles', 'sorties', 'world'].sort(),
+      ['accounts', 'configs', 'events', 'profiles', 'sorties', 'world'].sort(),
     );
     expect(await migrateToLatest(db)).toEqual([]);
-    expect(Object.keys(MIGRATIONS)).toEqual(['0001_init']);
+    expect(Object.keys(MIGRATIONS)).toEqual(['0001_init', '0002_configs']);
   });
 
   it('внешние ключи включены: профиль без аккаунта не создать', async () => {

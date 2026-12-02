@@ -1,7 +1,7 @@
+import { FURNACE_RECIPES, WORKBENCH_RECIPES } from '@ex-souls/shared/crafting/recipes.ts';
 import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { describe, expect, it } from 'vitest';
 import { checkCraft, craft } from './craft.ts';
-import { FURNACE_RECIPES, WORKBENCH_RECIPES } from './recipes.ts';
 
 const { antidote, forester_axe, iron_mail } = WORKBENCH_RECIPES;
 

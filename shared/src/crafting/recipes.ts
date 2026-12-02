@@ -1,4 +1,4 @@
-import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
+import type { ItemId } from '../items/catalog.ts';
 
 export interface Ingredient {
   item: ItemId;

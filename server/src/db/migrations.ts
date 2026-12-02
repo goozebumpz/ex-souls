@@ -65,6 +65,22 @@ export const MIGRATIONS: Record<string, Migration> = {
       }
     },
   },
+  '0002_configs': {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable('configs')
+        .addColumn('id', 'integer', (c) => c.primaryKey().autoIncrement())
+        .addColumn('version', 'integer', (c) => c.notNull().unique())
+        .addColumn('data_json', 'text', (c) => c.notNull())
+        .addColumn('comment', 'text', (c) => c.notNull())
+        .addColumn('created_at', 'integer', (c) => c.notNull())
+        .addColumn('active', 'integer', (c) => c.notNull().defaultTo(0))
+        .execute();
+    },
+    async down(db: Kysely<unknown>) {
+      await sql`drop table if exists configs`.execute(db);
+    },
+  },
 };
 
 /** Применить все новые миграции. Ошибка — исключение: сервер не стартует с полусхемой. */

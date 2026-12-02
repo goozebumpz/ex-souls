@@ -1,6 +1,6 @@
+import type { Ingredient, Recipe } from '@ex-souls/shared/crafting/recipes.ts';
 import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
 import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
-import type { Ingredient, Recipe } from './recipes.ts';
 
 export type CraftCheck =
   | { ok: true }
