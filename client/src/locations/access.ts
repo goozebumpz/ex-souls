@@ -21,6 +21,62 @@ export interface AccessContext {
   itemName: (id: ItemId) => string;
   corpse: CorpseState | null;
   inventoryEmpty: boolean;
+  /** Побеждён ли босс и как его зовут. */
+  bossDefeated?: (id: string) => boolean;
+  bossName?: (id: string) => string;
+  /** Стадия чумы мира сейчас. */
+  plagueStage?: number;
+  /** Ручной переключатель включён. */
+  manual?: (flag: string) => boolean;
+  /** Отладка (PRD §9.2: «включить для теста»): эти локации открыты без условий. */
+  forcedOpen?: ReadonlySet<string>;
+}
+
+const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+type Window = Extract<UnlockCondition, { kind: 'dailyWindow' }>;
+
+/** Начала окон рядом с `nowMs` (вчера … через неделю) с учётом дней недели. */
+function windowStarts(cond: Window, nowMs: number): number[] {
+  const dayStart = Math.floor(nowMs / DAY) * DAY;
+  const starts: number[] = [];
+  for (let k = -1; k <= 8; k++) {
+    const s = dayStart + k * DAY + cond.startHourUtc * HOUR;
+    if (!cond.days || cond.days.includes(new Date(s).getUTCDay())) starts.push(s);
+  }
+  return starts;
+}
+
+function checkWindow(cond: Window, nowMs: number): UnlockState {
+  const length = cond.hours * HOUR;
+  const starts = windowStarts(cond, nowMs);
+  const current = starts.find((s) => s <= nowMs && nowMs < s + length);
+  const days = cond.days ? ` (${cond.days.map((d) => WEEKDAYS[d] ?? d).join(', ')})` : '';
+  if (current !== undefined)
+    return { open: true, text: `окно открыто${days}`, msToChange: current + length - nowMs };
+  const next = starts.find((s) => s > nowMs);
+  return next === undefined
+    ? { open: false, text: `окно${days} не по расписанию` }
+    : { open: false, text: `окно${days} откроется`, msToChange: next - nowMs };
+}
+
+/** Комбинация: открыто ли и когда изменится (если это можно сказать по таймерам частей). */
+function combine(kind: 'all' | 'any', parts: UnlockState[]): UnlockState {
+  const open = kind === 'all' ? parts.every((p) => p.open) : parts.some((p) => p.open);
+  const glue = kind === 'all' ? ' и ' : ' или ';
+  const text = parts.map((p) => p.text).join(glue);
+  // Состояние меняется, когда меняется решающая часть: у «И» — первая закрывающаяся (или последняя
+  // открывающаяся), у «ИЛИ» — наоборот. Если решающая часть без таймера — таймера нет.
+  const deciding = parts.filter((p) => p.open === open);
+  const timers = deciding.map((p) => p.msToChange);
+  const known = timers.every((t) => t !== undefined) ? (timers as number[]) : null;
+  let msToChange: number | undefined;
+  if (known && known.length > 0) {
+    const closingAll = kind === 'all' && open;
+    const openingAny = kind === 'any' && !open;
+    msToChange = closingAll || openingAny ? Math.min(...known) : Math.max(...known);
+  }
+  return msToChange === undefined ? { open, text } : { open, text, msToChange };
 }
 
 export function checkUnlock(cond: UnlockCondition, ctx: AccessContext): UnlockState {
@@ -33,16 +89,41 @@ export function checkUnlock(cond: UnlockCondition, ctx: AccessContext): UnlockSt
         ? { open: true, text: `есть ключ: ${name}` }
         : { open: false, text: `нужен ключ: ${name}` };
     }
-    case 'dailyWindow': {
-      const start = cond.startHourUtc * HOUR;
-      const length = cond.hours * HOUR;
-      // Сколько прошло от начала сегодняшнего окна (по UTC), в пределах суток.
-      const sinceStart = (((ctx.nowMs - start) % DAY) + DAY) % DAY;
-      return sinceStart < length
-        ? { open: true, text: 'окно открыто', msToChange: length - sinceStart }
-        : { open: false, text: 'откроется', msToChange: DAY - sinceStart };
+    case 'dailyWindow':
+      return checkWindow(cond, ctx.nowMs);
+    case 'boss': {
+      const name = ctx.bossName?.(cond.boss) ?? cond.boss;
+      return ctx.bossDefeated?.(cond.boss)
+        ? { open: true, text: `побеждён ${name}` }
+        : { open: false, text: `победить: ${name}` };
+    }
+    case 'stage': {
+      const stage = ctx.plagueStage ?? 0;
+      const ok = stage >= cond.min && (cond.max === undefined || stage <= cond.max);
+      const range = cond.max === undefined ? `от ${cond.min}` : `${cond.min}–${cond.max}`;
+      return { open: ok, text: `стадия чумы ${range} (сейчас ${stage})` };
+    }
+    case 'manual':
+      return ctx.manual?.(cond.flag)
+        ? { open: true, text: 'событие идёт' }
+        : { open: false, text: 'ждёт события' };
+    case 'all':
+    case 'any': {
+      const parts = cond.of.map((c) => {
+        const st = checkUnlock(c, ctx);
+        const nested = c.kind === 'all' || c.kind === 'any';
+        return nested ? { ...st, text: `(${st.text})` } : st;
+      });
+      return combine(cond.kind, parts);
     }
   }
+}
+
+/** Есть ли в условии окно по расписанию — временная локация (PRD §4: правило трупа). */
+export function isTemporary(cond: UnlockCondition): boolean {
+  if (cond.kind === 'dailyWindow') return true;
+  if (cond.kind === 'all' || cond.kind === 'any') return cond.of.some(isTemporary);
+  return false;
 }
 
 /**
@@ -50,10 +131,14 @@ export function checkUnlock(cond: UnlockCondition, ctx: AccessContext): UnlockSt
  * Останки во временной локации живут до этого момента (PRD §4).
  */
 export function nextWindowStart(cond: UnlockCondition, nowMs: number): number | null {
+  if (cond.kind === 'all' || cond.kind === 'any') {
+    const all = cond.of
+      .map((c) => nextWindowStart(c, nowMs))
+      .filter((t): t is number => t !== null);
+    return all.length > 0 ? Math.min(...all) : null;
+  }
   if (cond.kind !== 'dailyWindow') return null;
-  const start = cond.startHourUtc * HOUR;
-  const sinceStart = (((nowMs - start) % DAY) + DAY) % DAY;
-  return nowMs + (DAY - sinceStart);
+  return windowStarts(cond, nowMs).find((s) => s > nowMs) ?? null;
 }
 
 export type LocationAccess =
@@ -69,7 +154,9 @@ export type LocationAccess =
  * по расписанию локацию: труп во временной локации — T-503/T-505.
  */
 export function locationAccess(id: string, info: LocationInfo, ctx: AccessContext): LocationAccess {
-  const unlock = checkUnlock(info.unlock, ctx);
+  const unlock = ctx.forcedOpen?.has(id)
+    ? { open: true, text: 'открыто для теста' }
+    : checkUnlock(info.unlock, ctx);
   if (!info.playable) return { kind: 'soon', unlock };
   const terms = entryTerms(id, info.energyCost, ctx.corpse, ctx.inventoryEmpty);
   if (terms.kind === 'corpseRun') return { kind: 'corpseRun', unlock };

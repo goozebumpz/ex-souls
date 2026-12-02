@@ -53,6 +53,7 @@ describe('entryTerms', () => {
     y: 0,
     stacks: [{ id: 'herb' as const, count: 1 }],
     snapshot: EMPTY_SNAPSHOT,
+    expiresAtMs: null,
   };
 
   it('без трупа — обычный вход за энергию', () => {

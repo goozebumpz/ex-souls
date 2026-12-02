@@ -202,7 +202,7 @@ export class Boss extends Phaser.Physics.Arcade.Sprite implements Hittable {
   private onPhaseChange(): void {
     this.ctx.onPhase(this.brain.currentPhase.line);
     this.scene.cameras.main.shake(400, 0.005);
-    floatText(this.scene, this.x, this.y - 24, 'РЁВ', { size: 16, color: COLORS.mobWindup });
+    floatText(this.scene, this.x, this.y - 24, 'РЁВ', { size: 16, color: COLORS.death });
   }
 
   private die(): void {

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BOSSES } from '../boss/keeper.ts';
 import { isItemId } from '../items/catalog.ts';
@@ -15,8 +14,16 @@ interface TiledObject {
 
 const prop = (o: TiledObject, name: string) => o.properties?.find((p) => p.name === name)?.value;
 
+/** Карты как текст: Vite отдаёт их и в тестах (vitest). */
+const MAPS = import.meta.glob<string>('../../public/maps/*.tmj', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+});
+
 function load(map: string) {
-  const raw = readFileSync(new URL(`../../public/maps/${map}.tmj`, import.meta.url), 'utf8');
+  const raw = MAPS[`../../public/maps/${map}.tmj`];
+  if (raw === undefined) throw new Error(`map ${map} not found`);
   const json = JSON.parse(raw) as {
     width: number;
     layers: { name: string; data?: number[]; objects?: TiledObject[] }[];

@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { BOSSES } from '../boss/keeper.ts';
+import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
 import { revivalLimit } from '../death/revival.ts';
 import { facelessChance } from '../faceless/rules.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
-import { type LocationAccess, locationAccess } from '../locations/access.ts';
+import { isTemporary, type LocationAccess, locationAccess } from '../locations/access.ts';
 import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts';
+import { MANUAL_SWITCHES } from '../locations/switches.ts';
 import { stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
@@ -16,6 +18,17 @@ import { foodInInventory, notEnoughEnergyText } from '../ui/Hud.ts';
 import { bindDeviceText } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
 import { SceneKey } from './keys.ts';
+
+/**
+ * «Включить для теста» (PRD §9.2): `?debug&open=crypt,arena` открывает локации без условий
+ * (`open=all` — все). Энергия и правила входа — как обычно.
+ */
+const FORCED_OPEN: ReadonlySet<string> = (() => {
+  if (!DEBUG) return new Set<string>();
+  const raw = new URLSearchParams(window.location.search).get('open') ?? '';
+  const ids = raw === 'all' ? LOCATION_IDS : raw.split(',').filter(Boolean);
+  return new Set<string>(ids);
+})();
 
 const LIST_X = 16;
 const LIST_Y = 44;
@@ -120,6 +133,11 @@ export class LocationSelectScene extends Phaser.Scene {
       itemName: (itemId) => item(itemId).name,
       corpse: session.corpse,
       inventoryEmpty: session.inventory.usedSlots === 0,
+      bossDefeated: (boss) => session.bossesDefeated.has(boss),
+      bossName: (boss) => BOSSES[boss]?.name ?? boss,
+      plagueStage: session.plagueStage(clock.now()),
+      manual: (flag) => MANUAL_SWITCHES[flag] === true,
+      forcedOpen: FORCED_OPEN,
     });
   }
 
@@ -187,7 +205,7 @@ export class LocationSelectScene extends Phaser.Scene {
       revivalLine(info.difficulty),
       `Стадия чумы ${session.plagueStage(now)}: ${stageEffectsText(session.plagueStage(now))}`,
       facelessLine(info.faceless, info.difficulty, session.plagueStage(now)),
-      ...corpseRuleLine(info.unlock.kind === 'dailyWindow'),
+      ...corpseRuleLine(isTemporary(info.unlock)),
       dayPhase(now).night
         ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`
         : describePhase(now, formatDuration),

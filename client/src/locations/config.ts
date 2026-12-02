@@ -1,18 +1,27 @@
 import type { ItemId } from '../items/catalog.ts';
 
 /**
- * Условие открытия локации (PRD §9.2). Пока — простые виды; комбинации И/ИЛИ, босс, стадия чумы
- * и ручной переключатель — T-505.
+ * Условие открытия локации (PRD §9.2): расписание, ключ, босс, стадия чумы, ручной
+ * переключатель и любые их комбинации И/ИЛИ. Позже — редактор в админке (T-702).
  */
 export type UnlockCondition =
   | { kind: 'always' }
   /** Предмет-ключ в инвентаре или сейфе. */
   | { kind: 'item'; item: ItemId }
   /**
-   * Окно раз в сутки по UTC (PRD §9.1: одинаково для всех, по серверному времени — T-602).
-   * Открыто с `startHourUtc` на `hours` часов.
+   * Окно по расписанию UTC (PRD §9.1: одинаково для всех, по серверному времени — T-602).
+   * Открыто с `startHourUtc` на `hours` часов; `days` — дни недели UTC (0 — воскресенье),
+   * по умолчанию каждый день.
    */
-  | { kind: 'dailyWindow'; startHourUtc: number; hours: number };
+  | { kind: 'dailyWindow'; startHourUtc: number; hours: number; days?: number[] }
+  /** Побеждён босс (id из boss/keeper.ts). */
+  | { kind: 'boss'; boss: string }
+  /** Стадия чумы мира не ниже `min` (и не выше `max`, если задано). */
+  | { kind: 'stage'; min: number; max?: number }
+  /** Ручной переключатель администратора (locations/switches.ts; позже — с сервера). */
+  | { kind: 'manual'; flag: string }
+  | { kind: 'all'; of: readonly UnlockCondition[] }
+  | { kind: 'any'; of: readonly UnlockCondition[] };
 
 export interface LocationInfo {
   name: string;
@@ -59,7 +68,8 @@ export const LOCATIONS = {
     risk: 0.25,
     reward: 'хороший лут, руны, редкие ингредиенты',
     infectionMinutesToFull: 9,
-    unlock: { kind: 'always' },
+    // Постоянная зона, открывается прогрессом (PRD §9.1): после Хранителя.
+    unlock: { kind: 'boss', boss: 'keeper' },
     playable: false,
     faceless: true,
     map: 'swamp',
