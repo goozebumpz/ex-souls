@@ -14,3 +14,14 @@ body {
 canvas {
   image-rendering: pixelated;
 }
+
+/* Состояние загрузки до старта игры (связь с сервером). */
+#boot-status {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c8b89a;
+  font: 14px monospace;
+}

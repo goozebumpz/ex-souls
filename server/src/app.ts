@@ -19,6 +19,12 @@ export function buildApp({ db, now, logger = false }: AppDeps): FastifyInstance 
 
   app.register(
     async (api) => {
+      // Серверное время (T-602): клиент сверяет по нему часы и не доверяет своим.
+      api.get('/time', async (_req, reply) => {
+        reply.header('cache-control', 'no-store');
+        return { now: now() };
+      });
+
       api.get('/health', async (_req, reply) => {
         let dbOk = true;
         try {

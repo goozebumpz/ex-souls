@@ -26,6 +26,14 @@ describe('Сервер: каркас', () => {
     expect(res.json()).toEqual({ ok: true, db: 'ok', schemaVersion: 1, time: NOW });
   });
 
+  it('GET /api/time: серверное время, без кеша', async () => {
+    const { app } = await setup();
+    const res = await app.inject({ method: 'GET', url: '/api/time' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json()).toEqual({ now: NOW });
+  });
+
   it('неизвестный маршрут — 404', async () => {
     const { app } = await setup();
     expect((await app.inject({ method: 'GET', url: '/api/nope' })).statusCode).toBe(404);
