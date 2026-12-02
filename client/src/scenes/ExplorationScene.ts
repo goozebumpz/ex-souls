@@ -28,6 +28,7 @@ import type { Stack } from '../items/Inventory.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
+import { plagueStage, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
@@ -54,6 +55,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private vignette!: Phaser.GameObjects.Image;
   /** Скорость роста заражения в этой локации, %/с (0 — дома). */
   private infectionRate = 0;
+  /** Стадия чумы мира на момент входа (PRD §5.2): усиливает заражение и мобов всю вылазку. */
+  protected plague = 0;
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
@@ -91,6 +94,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   create(): void {
     fadeIn(this);
+    this.plague = plagueStage(clock.now());
     this.world = createWorld(this, this.mapKey());
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
     this.physics.add.collider(this.player, this.world.walls);
@@ -332,8 +336,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private tickInfection(delta: number): void {
     const { infection } = session;
     if (this.infectionRate > 0) {
-      // Пока — только баф еды; множители ночи (T-210) и стадии чумы (T-208) появятся позже.
-      const multiplier = session.foodBuff.infectionMultiplier(clock.now());
+      // Баф еды и стадия чумы мира; множитель ночи — T-210.
+      const multiplier =
+        session.foodBuff.infectionMultiplier(clock.now()) * stageEffects(this.plague).infection;
       const crossed = infection.tick(Math.min(delta, 50), this.infectionRate, multiplier);
       if (crossed) this.hud.toast(crossed, 2500);
     }
@@ -520,7 +525,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const dead = new Set(this.runSnapshot()?.deadMobs ?? []);
     return this.world.mobs.flatMap(({ pos, type }, i) => {
       if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
-      return dead.has(i) ? [] : [new Mob(this, pos.x, pos.y, MOB_TYPES[type], ctx, i)];
+      return dead.has(i)
+        ? []
+        : [new Mob(this, pos.x, pos.y, scaleMob(MOB_TYPES[type], this.plague), ctx, i)];
     });
   }
 

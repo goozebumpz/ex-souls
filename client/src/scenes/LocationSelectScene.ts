@@ -6,6 +6,7 @@ import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { type LocationAccess, locationAccess } from '../locations/access.ts';
 import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts';
+import { plagueStage, stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { formatDuration } from '../ui/format.ts';
@@ -181,6 +182,7 @@ export class LocationSelectScene extends Phaser.Scene {
       `Заражение: 100% за ${info.infectionMinutesToFull} мин`,
       `Награда: ${info.reward}`,
       revivalLine(info.difficulty),
+      `Стадия чумы ${plagueStage(now)}: ${stageEffectsText(plagueStage(now))}`,
       '',
       accessLine(access),
     ];

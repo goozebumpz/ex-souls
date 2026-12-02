@@ -5,9 +5,10 @@ import { BUFFS } from '../food/FoodBuff.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { SPELLS } from '../magic/spells.ts';
+import { describeStage } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
-import { formatDuration } from './format.ts';
+import { formatDuration, formatLongDuration } from './format.ts';
 import { TrailValue } from './TrailValue.ts';
 import { addText } from './text.ts';
 
@@ -57,6 +58,7 @@ export class Hud {
   private readonly energyText: Phaser.GameObjects.Text | null;
   private readonly energyTimer: Phaser.GameObjects.Text | null;
   private readonly harvestText: Phaser.GameObjects.Text | null;
+  private readonly plagueText: Phaser.GameObjects.Text | null;
   private readonly toastText: Phaser.GameObjects.Text;
   private readonly buffText: Phaser.GameObjects.Text;
   private readonly runeGlyphs: Phaser.GameObjects.Text[];
@@ -95,6 +97,10 @@ export class Hud {
     this.harvestText =
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 35, '', { originX: 1, color: COLORS.textDim }))
+        : null;
+    this.plagueText =
+      mode === 'home'
+        ? fixed(addText(scene, GAME_WIDTH - 8, 44, '', { originX: 1, color: COLORS.infectionText }))
         : null;
     // Баф от еды — под шкалами (в вылазке ниже заражения).
     this.buffText = fixed(
@@ -188,6 +194,7 @@ export class Hud {
     this.harvestText?.setText(
       `Сбор сегодня ${home.harvestsToday(now)}/${home.dailyLimit} · сброс через ${formatDuration(home.msToDailyReset(now))}`,
     );
+    this.plagueText?.setText(describeStage(now, formatLongDuration));
     const width = 70;
     const x = GAME_WIDTH - 8 - width;
     this.g.fillStyle(COLORS.barBackground, 0.8).fillRect(x - 1, 16, width + 2, 4);

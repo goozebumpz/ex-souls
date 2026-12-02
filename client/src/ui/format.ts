@@ -7,3 +7,12 @@ export function formatDuration(ms: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+
+/** Долгий срок: «2 д 5 ч», меньше суток — как formatDuration. */
+export function formatLongDuration(ms: number): string {
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours < 24) return formatDuration(ms);
+  const d = Math.floor(hours / 24);
+  const h = hours % 24;
+  return h > 0 ? `${d} д ${h} ч` : `${d} д`;
+}
