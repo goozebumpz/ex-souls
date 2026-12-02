@@ -1,7 +1,7 @@
-import type { Stack } from '../items/Inventory.ts';
-import { type LootTable, rollLoot } from '../loot/tables.ts';
-import { emptyLootWeight } from '../time/dayNight.ts';
-import { omenEffects, omenOf, scaleCoins } from './omens.ts';
+import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
+import { type LootTable, rollLoot } from '@ex-souls/shared/loot/tables.ts';
+import { omenEffects, omenOf, scaleCoins } from '@ex-souls/shared/omen/omens.ts';
+import { emptyLootWeight } from '@ex-souls/shared/time/dayNight.ts';
 
 /**
  * Лут в вылазке: ночь (PRD §5.3) и знамение дня (PRD §11) делают его щедрее или скуднее,

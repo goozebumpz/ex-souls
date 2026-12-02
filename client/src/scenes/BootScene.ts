@@ -1,6 +1,6 @@
+import { LOCATION_IDS, LOCATIONS } from '@ex-souls/shared/locations/config.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config.ts';
-import { LOCATION_IDS, LOCATIONS } from '../locations/config.ts';
 import { HOME_MAP, TILESET_TEXTURE } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 

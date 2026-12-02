@@ -1,5 +1,5 @@
-import { stackLimit } from './catalog.ts';
-import type { Inventory } from './Inventory.ts';
+import { stackLimit } from '@ex-souls/shared/items/catalog.ts';
+import type { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 
 /**
  * Переносит стопку между хранилищами (инвентарь ↔ сейф).

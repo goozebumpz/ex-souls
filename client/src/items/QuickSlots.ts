@@ -1,4 +1,4 @@
-import type { ItemId } from './catalog.ts';
+import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
 
 /** Быстрые слоты: ссылки на расходники в инвентаре (количество — из инвентаря). */
 export class QuickSlots {

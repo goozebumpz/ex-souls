@@ -1,10 +1,10 @@
-import type { CorpseState, LocationSnapshot, PileState } from '../death/corpse.ts';
-import type { EnergySave } from '../energy/Energy.ts';
-import type { FoodBuffSave } from '../food/FoodBuff.ts';
+import type { CorpseState, LocationSnapshot, PileState } from '@ex-souls/shared/death/corpse.ts';
+import type { EnergySave } from '@ex-souls/shared/energy/Energy.ts';
+import type { FoodBuffSave } from '@ex-souls/shared/food/FoodBuff.ts';
+import type { HomeSave } from '@ex-souls/shared/home/HomeState.ts';
+import { type ItemId, isItemId, item } from '@ex-souls/shared/items/catalog.ts';
+import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
 import type { GardenSave } from '../home/Garden.ts';
-import type { HomeSave } from '../home/HomeState.ts';
-import { type ItemId, isItemId, item } from '../items/catalog.ts';
-import type { Stack } from '../items/Inventory.ts';
 import type { MerchantSave } from '../merchant/Merchant.ts';
 
 /** Игрок: инвентарь вылазки, экипировка, быстрые слоты, останки. */

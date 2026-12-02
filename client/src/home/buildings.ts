@@ -1,6 +1,6 @@
+import type { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { countIn, takeFrom } from '../crafting/craft.ts';
 import type { Ingredient } from '../crafting/recipes.ts';
-import type { Inventory } from '../items/Inventory.ts';
 
 export interface BuildingLevel {
   /** Цена перехода на этот уровень (для уровня 1 — цена постройки). */

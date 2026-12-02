@@ -1,8 +1,8 @@
+import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
+import { LOOT_TABLES, type LootTableId } from '@ex-souls/shared/loot/tables.ts';
 import Phaser from 'phaser';
 import { COLORS } from '../config.ts';
-import type { Stack } from '../items/Inventory.ts';
 import { LootContainer } from '../loot/LootContainer.ts';
-import { LOOT_TABLES, type LootTableId } from '../loot/tables.ts';
 import { sortieLoot } from '../omen/loot.ts';
 import { clock } from '../time/clock.ts';
 import type { Interactable } from './Interactable.ts';

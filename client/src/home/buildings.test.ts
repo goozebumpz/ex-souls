@@ -1,5 +1,5 @@
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { describe, expect, it } from 'vitest';
-import { Inventory } from '../items/Inventory.ts';
 import { Buildings } from './buildings.ts';
 
 describe('Buildings', () => {

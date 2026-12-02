@@ -1,6 +1,6 @@
+import { seededRng } from '@ex-souls/shared/locations/variant.ts';
+import { MOB_TYPES } from '@ex-souls/shared/mobs/types.ts';
 import { describe, expect, it } from 'vitest';
-import { seededRng } from '../locations/variant.ts';
-import { MOB_TYPES } from '../mobs/types.ts';
 import { chosenMob, ENCOUNTERS, planEncounters } from './encounters.ts';
 
 const mobs = [

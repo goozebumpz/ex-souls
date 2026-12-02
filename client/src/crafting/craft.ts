@@ -1,5 +1,5 @@
-import type { ItemId } from '../items/catalog.ts';
-import { Inventory } from '../items/Inventory.ts';
+import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import type { Ingredient, Recipe } from './recipes.ts';
 
 export type CraftCheck =

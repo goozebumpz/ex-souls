@@ -1,9 +1,9 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
 import { CROPS, type CropKind } from '../home/crops.ts';
 import { input } from '../input/index.ts';
-import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
 import { bindDeviceText } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';

@@ -1,10 +1,10 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
+import type { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { formatCost } from '../crafting/recipes.ts';
 import { input } from '../input/index.ts';
-import { item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
-import type { Inventory } from '../items/Inventory.ts';
 import { transferAll, transferStack } from '../items/transfer.ts';
 import { session } from '../state/session.ts';
 import { bindDeviceText } from '../ui/hint.ts';

@@ -1,6 +1,6 @@
+import { locationInfo } from '@ex-souls/shared/locations/config.ts';
 import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
-import { locationInfo } from '../locations/config.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { formatDuration } from '../ui/format.ts';

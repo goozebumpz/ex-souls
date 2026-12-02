@@ -1,7 +1,7 @@
+import { RESOURCE_NODES, type ResourceKind } from '@ex-souls/shared/home/config.ts';
+import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
 import { COLORS } from '../config.ts';
-import { RESOURCE_NODES, type ResourceKind } from '../home/config.ts';
-import { item } from '../items/catalog.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';

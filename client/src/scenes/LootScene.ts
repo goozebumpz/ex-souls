@@ -1,8 +1,8 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import type { Interactable } from '../entities/Interactable.ts';
 import { input } from '../input/index.ts';
-import { item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
 import type { LootContainer } from '../loot/LootContainer.ts';
 import { session } from '../state/session.ts';

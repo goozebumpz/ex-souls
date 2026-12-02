@@ -1,7 +1,7 @@
+import { ITEMS, MAX_STACK } from '@ex-souls/shared/items/catalog.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { describe, expect, it } from 'vitest';
-import { ITEMS, MAX_STACK } from './catalog.ts';
 import { Equipment } from './Equipment.ts';
-import { Inventory } from './Inventory.ts';
 import { QuickSlots } from './QuickSlots.ts';
 
 describe('Inventory', () => {

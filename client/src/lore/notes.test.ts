@@ -1,5 +1,5 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
 import { describe, expect, it } from 'vitest';
-import { item } from '../items/catalog.ts';
 import { NOTES } from './notes.ts';
 
 const MAPS = import.meta.glob<string>('../../public/maps/*.tmj', {

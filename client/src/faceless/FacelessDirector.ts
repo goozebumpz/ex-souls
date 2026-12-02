@@ -1,3 +1,4 @@
+import { nightFactor } from '@ex-souls/shared/time/dayNight.ts';
 import type Phaser from 'phaser';
 import { COMBAT } from '../combat/config.ts';
 import { COLORS } from '../config.ts';
@@ -5,7 +6,6 @@ import type { Vector } from '../entities/movement.ts';
 import type { Player } from '../entities/Player.ts';
 import { PathFollower } from '../mobs/PathFollower.ts';
 import { clock } from '../time/clock.ts';
-import { nightFactor } from '../time/dayNight.ts';
 import { floatText } from '../ui/floatText.ts';
 import type { NavGrid } from '../world/NavGrid.ts';
 import { FACELESS, pickSpawnPoint, touchOutcome } from './rules.ts';

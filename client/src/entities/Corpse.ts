@@ -1,6 +1,6 @@
+import type { CorpseState } from '@ex-souls/shared/death/corpse.ts';
 import type Phaser from 'phaser';
 import { COLORS } from '../config.ts';
-import type { CorpseState } from '../death/corpse.ts';
 import { LootContainer } from '../loot/LootContainer.ts';
 import type { Interactable } from './Interactable.ts';
 

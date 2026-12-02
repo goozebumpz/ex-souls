@@ -1,7 +1,7 @@
+import { dayIndex } from '@ex-souls/shared/home/HomeState.ts';
+import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { countIn, takeFrom } from '../crafting/craft.ts';
-import { dayIndex } from '../home/HomeState.ts';
-import { type ItemId, item } from '../items/catalog.ts';
-import { Inventory } from '../items/Inventory.ts';
 
 /** Товар торговца: цена и сколько можно купить в день (PRD §10: ограниченные по дням товары). */
 export interface Good {

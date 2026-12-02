@@ -1,10 +1,10 @@
+import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
+import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { type Player, useBlockReason } from '../entities/Player.ts';
 import { input } from '../input/index.ts';
-import { type ItemId, item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
-import type { Stack } from '../items/Inventory.ts';
 import { session } from '../state/session.ts';
 import { bindDeviceText } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';

@@ -1,4 +1,4 @@
-import { SPELLS, type SpellConfig, type SpellId } from './spells.ts';
+import { SPELLS, type SpellConfig, type SpellId } from '@ex-souls/shared/magic/spells.ts';
 
 /** 2 слота рун в экипировке (PRD §8). */
 export const RUNE_SLOTS = 2;

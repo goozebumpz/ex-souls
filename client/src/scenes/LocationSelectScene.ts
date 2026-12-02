@@ -1,19 +1,23 @@
+import { COIN_REVIVE, revivalLimit } from '@ex-souls/shared/death/revival.ts';
+import { item } from '@ex-souls/shared/items/catalog.ts';
+import {
+  isTemporary,
+  type LocationAccess,
+  locationAccess,
+} from '@ex-souls/shared/locations/access.ts';
+import { LOCATION_IDS, LOCATIONS, type LocationId } from '@ex-souls/shared/locations/config.ts';
+import { MANUAL_SWITCHES } from '@ex-souls/shared/locations/switches.ts';
+import { describeOmenEffects, OMENS, omenEffects, omenOf } from '@ex-souls/shared/omen/omens.ts';
+import { stageEffectsText } from '@ex-souls/shared/plague/stage.ts';
+import { dayPhase, describePhase, NIGHT } from '@ex-souls/shared/time/dayNight.ts';
 import Phaser from 'phaser';
 import { BOSSES } from '../boss/keeper.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
-import { COIN_REVIVE, revivalLimit } from '../death/revival.ts';
 import { facelessChance } from '../faceless/rules.ts';
 import { input } from '../input/index.ts';
-import { item } from '../items/catalog.ts';
-import { isTemporary, type LocationAccess, locationAccess } from '../locations/access.ts';
-import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts';
-import { MANUAL_SWITCHES } from '../locations/switches.ts';
-import { describeOmenEffects, OMENS, omenEffects, omenOf } from '../omen/omens.ts';
-import { stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
-import { dayPhase, describePhase, NIGHT } from '../time/dayNight.ts';
 import { formatDuration } from '../ui/format.ts';
 import { foodInInventory, notEnoughEnergyText } from '../ui/Hud.ts';
 import { bindDeviceText } from '../ui/hint.ts';

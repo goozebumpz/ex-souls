@@ -1,5 +1,5 @@
+import type { MobConfig } from '@ex-souls/shared/mobs/types.ts';
 import type { Vector } from '../entities/movement.ts';
-import type { MobConfig } from './types.ts';
 
 export type MobState =
   | {

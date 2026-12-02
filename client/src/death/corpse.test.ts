@@ -1,7 +1,7 @@
+import { dropInventoryOnDeath, EMPTY_SNAPSHOT, entryTerms } from '@ex-souls/shared/death/corpse.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { describe, expect, it } from 'vitest';
 import { Equipment } from '../items/Equipment.ts';
-import { Inventory } from '../items/Inventory.ts';
-import { dropInventoryOnDeath, EMPTY_SNAPSHOT, entryTerms } from './corpse.ts';
 
 describe('dropInventoryOnDeath', () => {
   it('весь инвентарь вылазки уходит в труп, инвентарь пустеет', () => {

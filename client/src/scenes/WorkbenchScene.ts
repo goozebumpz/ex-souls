@@ -1,3 +1,4 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { checkCraft, countIn, craft } from '../crafting/craft.ts';
@@ -5,7 +6,6 @@ import type { Recipe } from '../crafting/recipes.ts';
 import { formatCost } from '../crafting/recipes.ts';
 import { BUILDINGS, type BuildingKind } from '../home/buildings.ts';
 import { input } from '../input/index.ts';
-import { item } from '../items/catalog.ts';
 import { itemStats } from '../items/describe.ts';
 import { session } from '../state/session.ts';
 import { bindDeviceText } from '../ui/hint.ts';

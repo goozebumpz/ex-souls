@@ -1,5 +1,5 @@
+import type { VariantTags } from '@ex-souls/shared/locations/variant.ts';
 import Phaser from 'phaser';
-import type { VariantTags } from '../locations/variant.ts';
 import { NavGrid } from './NavGrid.ts';
 
 /** Имя тайлсета в Tiled-картах и ключ его текстуры (загружается в BootScene). */

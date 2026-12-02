@@ -1,9 +1,9 @@
+import { isItemId } from '@ex-souls/shared/items/catalog.ts';
+import { LOCATION_IDS, LOCATIONS } from '@ex-souls/shared/locations/config.ts';
+import { isLootTableId } from '@ex-souls/shared/loot/tables.ts';
+import { isMobType } from '@ex-souls/shared/mobs/types.ts';
 import { describe, expect, it } from 'vitest';
 import { BOSSES } from '../boss/keeper.ts';
-import { isItemId } from '../items/catalog.ts';
-import { isLootTableId } from '../loot/tables.ts';
-import { isMobType } from '../mobs/types.ts';
-import { LOCATION_IDS, LOCATIONS } from './config.ts';
 
 interface TiledObject {
   name: string;

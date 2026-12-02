@@ -1,6 +1,11 @@
+import {
+  canRevive,
+  coinRevivePrice,
+  REVIVE_GRACE_MS,
+  revivalLimit,
+} from '@ex-souls/shared/death/revival.ts';
 import { describe, expect, it } from 'vitest';
 import { PlayerCombat } from '../combat/PlayerCombat.ts';
-import { canRevive, coinRevivePrice, REVIVE_GRACE_MS, revivalLimit } from './revival.ts';
 
 describe('Талисман воскрешения', () => {
   it('лимит за вылазку по сложности: 3/2/1/1, дома — нет', () => {

@@ -1,8 +1,8 @@
+import type { PileState } from '@ex-souls/shared/death/corpse.ts';
+import { item } from '@ex-souls/shared/items/catalog.ts';
+import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
 import type Phaser from 'phaser';
 import { COLORS } from '../config.ts';
-import type { PileState } from '../death/corpse.ts';
-import { item } from '../items/catalog.ts';
-import type { Stack } from '../items/Inventory.ts';
 import { LootContainer } from '../loot/LootContainer.ts';
 import type { Interactable } from './Interactable.ts';
 

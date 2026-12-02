@@ -1,6 +1,6 @@
+import { ITEMS, item } from '@ex-souls/shared/items/catalog.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
 import { describe, expect, it } from 'vitest';
-import { ITEMS, item } from '../items/catalog.ts';
-import { Inventory } from '../items/Inventory.ts';
 import {
   GOODS,
   MerchantState,

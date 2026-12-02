@@ -1,4 +1,4 @@
-import type { ItemId } from '../items/catalog.ts';
+import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
 
 export interface NoteDef {
   /** Предмет-записка (kind: 'note'). */

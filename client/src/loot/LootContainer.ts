@@ -1,4 +1,4 @@
-import type { Inventory, Stack } from '../items/Inventory.ts';
+import type { Inventory, Stack } from '@ex-souls/shared/items/Inventory.ts';
 
 /** Содержимое сундука или кучки на земле. Что не влезло в инвентарь — остаётся здесь. */
 export class LootContainer {

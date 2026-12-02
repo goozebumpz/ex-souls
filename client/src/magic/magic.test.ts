@@ -1,11 +1,11 @@
+import { item } from '@ex-souls/shared/items/catalog.ts';
+import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
+import { MAX_RUNE_RANK, SPELLS, spellEffect } from '@ex-souls/shared/magic/spells.ts';
 import { describe, expect, it } from 'vitest';
 import { checkCraft, craft } from '../crafting/craft.ts';
 import { ALTAR_RECIPES } from '../crafting/recipes.ts';
-import { item } from '../items/catalog.ts';
 import { Equipment } from '../items/Equipment.ts';
-import { Inventory } from '../items/Inventory.ts';
 import { RuneCaster } from './RuneCaster.ts';
-import { MAX_RUNE_RANK, SPELLS, spellEffect } from './spells.ts';
 
 const COST = SPELLS.purify.manaCost;
 const CD = SPELLS.purify.cooldownMs;

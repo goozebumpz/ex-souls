@@ -1,7 +1,7 @@
+import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
+import type { Inventory } from '@ex-souls/shared/items/Inventory.ts';
+import type { SpellId } from '@ex-souls/shared/magic/spells.ts';
 import { RUNE_SLOTS } from '../magic/RuneCaster.ts';
-import type { SpellId } from '../magic/spells.ts';
-import { type ItemId, item } from './catalog.ts';
-import type { Inventory } from './Inventory.ts';
 
 export type EquipSlot = 'weapon' | 'armor';
 

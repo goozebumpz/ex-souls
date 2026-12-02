@@ -1,6 +1,6 @@
-import { BUFFS } from '../food/FoodBuff.ts';
-import { describeSpell } from '../magic/spells.ts';
-import type { ItemDef } from './catalog.ts';
+import { BUFFS } from '@ex-souls/shared/food/FoodBuff.ts';
+import type { ItemDef } from '@ex-souls/shared/items/catalog.ts';
+import { describeSpell } from '@ex-souls/shared/magic/spells.ts';
 
 /** Строка свойств предмета для интерфейса. */
 export function itemStats(def: ItemDef): string {

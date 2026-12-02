@@ -1,13 +1,13 @@
+import { BUFFS } from '@ex-souls/shared/food/FoodBuff.ts';
+import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
+import { SPELLS, type SpellId, spellEffect } from '@ex-souls/shared/magic/spells.ts';
 import Phaser from 'phaser';
 import { COMBAT } from '../combat/config.ts';
 import { type HitOutcome, PlayerCombat, type Swing } from '../combat/PlayerCombat.ts';
 import { COLORS, DEBUG, MAX_FRAME_MS, PLAYER_SPEED } from '../config.ts';
-import { BUFFS } from '../food/FoodBuff.ts';
 import type { Action } from '../input/index.ts';
 import { input } from '../input/index.ts';
-import { type ItemId, item } from '../items/catalog.ts';
 import { RuneCaster } from '../magic/RuneCaster.ts';
-import { SPELLS, type SpellId, spellEffect } from '../magic/spells.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';

@@ -1,7 +1,7 @@
+import { MOB_TYPES } from '@ex-souls/shared/mobs/types.ts';
 import { describe, expect, it } from 'vitest';
 import type { Vector } from '../entities/movement.ts';
 import { MobBrain, type MobIntent } from './MobBrain.ts';
-import { MOB_TYPES } from './types.ts';
 
 const cfg = MOB_TYPES.husk;
 const range = cfg.attack.range;

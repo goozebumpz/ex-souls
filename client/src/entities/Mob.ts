@@ -1,3 +1,4 @@
+import type { MobConfig } from '@ex-souls/shared/mobs/types.ts';
 import Phaser from 'phaser';
 import { Health } from '../combat/Health.ts';
 import type { Hit, Hittable } from '../combat/Hittable.ts';
@@ -5,7 +6,6 @@ import type { HitOutcome } from '../combat/PlayerCombat.ts';
 import { COLORS, DEBUG, MAX_FRAME_MS } from '../config.ts';
 import { MobBrain } from '../mobs/MobBrain.ts';
 import { PathFollower } from '../mobs/PathFollower.ts';
-import type { MobConfig } from '../mobs/types.ts';
 import { floatText } from '../ui/floatText.ts';
 import { addText } from '../ui/text.ts';
 import type { NavGrid } from '../world/NavGrid.ts';

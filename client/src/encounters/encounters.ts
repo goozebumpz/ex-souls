@@ -1,4 +1,4 @@
-import type { MobConfig } from '../mobs/types.ts';
+import type { MobConfig } from '@ex-souls/shared/mobs/types.ts';
 
 /**
  * Редкие встречи (PRD §9.1: «каждый заход непредсказуем»). Стартовые значения; позже — админка.
