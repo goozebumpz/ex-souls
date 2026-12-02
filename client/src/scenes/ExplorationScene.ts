@@ -19,6 +19,8 @@ import { SafeView } from '../entities/SafeView.ts';
 import { SparringDummy } from '../entities/SparringDummy.ts';
 import { StationView } from '../entities/StationView.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
+import { FacelessDirector } from '../faceless/FacelessDirector.ts';
+import { planFaceless } from '../faceless/rules.ts';
 import { isResourceKind } from '../home/config.ts';
 import type { CropKind } from '../home/crops.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
@@ -60,6 +62,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private infectionRate = 0;
   /** Стадия чумы мира на момент входа (PRD §5.2): усиливает заражение и мобов всю вылазку. */
   protected plague = 0;
+  /** Безликий этой вылазки (PRD §5.4); дома — нет. */
+  private faceless: FacelessDirector | null = null;
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
@@ -107,6 +111,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       (p) => new SparringDummy(this, p.x, p.y, this.player),
     );
     this.mobs = this.spawnMobs();
+    this.faceless = this.planFaceless();
     const chests = this.spawnChests();
     this.chests = chests;
     this.interactables = [...chests];
@@ -175,6 +180,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.player.tick(delta);
     for (const sparring of this.sparrings) sparring.tick(delta);
     for (const mob of this.mobs) mob.tick(delta);
+    this.faceless?.update(delta);
     for (const projectile of this.projectiles) projectile.tick(delta);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.resolvePlayerHits();
@@ -513,6 +519,27 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.player.y + facing.y * 10,
       [stack],
       'Выброшено',
+    );
+  }
+
+  /** Придёт ли Безликий в эту вылазку и когда. `?debug&faceless` — через 12 с и днём. */
+  private planFaceless(): FacelessDirector | null {
+    const info = locationInfo(this.mapKey());
+    if (this.hudMode() !== 'sortie' || !info?.faceless) return null;
+    const forced = DEBUG && new URLSearchParams(window.location.search).has('faceless');
+    const spawnAt = forced ? 12_000 : planFaceless(info.difficulty, this.plague);
+    const { walls, nav } = this.world;
+    return new FacelessDirector(
+      {
+        scene: this,
+        player: this.player,
+        nav,
+        walls,
+        canSee: (a, b) => hasLineOfSight(walls, a, b),
+        toast: (text, ms) => this.hud.toast(text, ms),
+        ignoreNight: forced,
+      },
+      spawnAt,
     );
   }
 

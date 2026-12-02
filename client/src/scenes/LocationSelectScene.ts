@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
 import { revivalLimit } from '../death/revival.ts';
+import { facelessChance } from '../faceless/rules.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
 import { type LocationAccess, locationAccess } from '../locations/access.ts';
@@ -184,6 +185,7 @@ export class LocationSelectScene extends Phaser.Scene {
       `Награда: ${info.reward}`,
       revivalLine(info.difficulty),
       `Стадия чумы ${plagueStage(now)}: ${stageEffectsText(plagueStage(now))}`,
+      facelessLine(info.faceless, info.difficulty, plagueStage(now)),
       dayPhase(now).night
         ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`
         : describePhase(now, formatDuration),
@@ -192,6 +194,12 @@ export class LocationSelectScene extends Phaser.Scene {
     ];
     this.detail.setText(lines.join('\n'));
   }
+}
+
+/** PRD §5.4: риск встречи с Безликим — до входа. */
+function facelessLine(allowed: boolean, difficulty: number, stage: number): string {
+  if (!allowed) return 'Безликий сюда не приходит';
+  return `Безликий (только ночью): шанс ~${Math.round(facelessChance(difficulty, stage) * 100)}%`;
 }
 
 /** PRD §4: лимит воскрешений показывается до входа. */

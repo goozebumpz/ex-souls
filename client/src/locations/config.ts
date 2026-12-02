@@ -29,6 +29,8 @@ export interface LocationInfo {
   unlock: UnlockCondition;
   /** Есть ли карта: локации без карты видны в списке, но войти нельзя (контент — этап 5). */
   playable: boolean;
+  /** Может ли прийти Безликий (PRD §5.4: не на арене босса). */
+  faceless: boolean;
 }
 
 /** Локации MVP (PRD §3, §9.3). Позже — конфиг с сервера и редактор в админке (T-501, T-702). */
@@ -42,6 +44,7 @@ export const LOCATIONS = {
     infectionMinutesToFull: 12,
     unlock: { kind: 'always' },
     playable: true,
+    faceless: true,
   },
   swamp: {
     name: 'Болота',
@@ -52,6 +55,7 @@ export const LOCATIONS = {
     infectionMinutesToFull: 9,
     unlock: { kind: 'always' },
     playable: false,
+    faceless: true,
   },
   crypt: {
     name: 'Временный склеп',
@@ -62,6 +66,7 @@ export const LOCATIONS = {
     infectionMinutesToFull: 7,
     unlock: { kind: 'dailyWindow', startHourUtc: 18, hours: 3 },
     playable: false,
+    faceless: true,
   },
   arena: {
     name: 'Арена: Чумной хранитель',
@@ -72,6 +77,7 @@ export const LOCATIONS = {
     infectionMinutesToFull: 7,
     unlock: { kind: 'item', item: 'crypt_seal' },
     playable: false,
+    faceless: false,
   },
 } satisfies Record<string, LocationInfo>;
 
