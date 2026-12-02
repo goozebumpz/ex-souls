@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { isItemId } from '../items/catalog.ts';
+import { isLootTableId } from '../loot/tables.ts';
+import { isMobType } from '../mobs/types.ts';
+import { LOCATION_IDS, LOCATIONS } from './config.ts';
+
+interface TiledObject {
+  name: string;
+  x: number;
+  y: number;
+  properties?: { name: string; value: unknown }[];
+}
+
+const prop = (o: TiledObject, name: string) => o.properties?.find((p) => p.name === name)?.value;
+
+function load(map: string) {
+  const raw = readFileSync(new URL(`../../public/maps/${map}.tmj`, import.meta.url), 'utf8');
+  const json = JSON.parse(raw) as {
+    width: number;
+    layers: { name: string; data?: number[]; objects?: TiledObject[] }[];
+  };
+  const walls = json.layers.find((l) => l.name === 'walls')?.data ?? [];
+  const objects = json.layers.find((l) => l.name === 'objects')?.objects ?? [];
+  const blocked = (o: TiledObject) =>
+    (walls[Math.floor(o.y / 16) * json.width + Math.floor(o.x / 16)] ?? 0) !== 0;
+  return { objects, blocked };
+}
+
+describe('Карты играбельных локаций', () => {
+  for (const id of LOCATION_IDS.filter((l) => LOCATIONS[l].playable)) {
+    it(`${id}: объекты валидны, выходов не меньше двух (PRD §5.4)`, () => {
+      const { objects, blocked } = load(LOCATIONS[id].map);
+      expect(objects.filter((o) => o.name === 'spawn')).toHaveLength(1);
+      expect(objects.filter((o) => o.name === 'exit').length).toBeGreaterThanOrEqual(2);
+      for (const o of objects) {
+        if (o.name === 'exit') continue;
+        expect(blocked(o), `${o.name} at ${o.x},${o.y} on a wall`).toBe(false);
+        if (o.name === 'mob')
+          expect(isMobType(String(prop(o, 'type'))), String(prop(o, 'type'))).toBe(true);
+        if (o.name === 'chest')
+          expect(isLootTableId(String(prop(o, 'table'))), String(prop(o, 'table'))).toBe(true);
+        if (o.name === 'pickup')
+          expect(isItemId(String(prop(o, 'item'))), String(prop(o, 'item'))).toBe(true);
+        const pool = prop(o, 'pool');
+        if (typeof pool === 'string') expect(LOCATIONS[id].pools, pool).toHaveProperty(pool);
+      }
+    });
+  }
+});

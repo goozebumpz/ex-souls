@@ -32,6 +32,11 @@ export interface CorpseState {
   y: number;
   stacks: Stack[];
   snapshot: LocationSnapshot;
+  /**
+   * Временная локация (PRD §4): останки хранятся до следующего открытия окна, потом исчезают.
+   * null — постоянная локация, лежат до подбора.
+   */
+  expiresAtMs: number | null;
 }
 
 export const EMPTY_SNAPSHOT: LocationSnapshot = {
@@ -57,7 +62,7 @@ export function dropInventoryOnDeath(
 ): CorpseState | null {
   const stacks = inventory.slots.filter((s): s is Stack => s !== null).map((s) => ({ ...s }));
   inventory.clear();
-  return stacks.length > 0 ? { locationId, x, y, stacks, snapshot } : null;
+  return stacks.length > 0 ? { locationId, x, y, stacks, snapshot, expiresAtMs: null } : null;
 }
 
 export type EntryTerms =

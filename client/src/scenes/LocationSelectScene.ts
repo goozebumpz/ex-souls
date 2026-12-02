@@ -53,6 +53,7 @@ export class LocationSelectScene extends Phaser.Scene {
 
   create(): void {
     session.modalOpen = true;
+    session.expireCorpse(clock.now());
     this.cursor = Math.max(0, LOCATION_IDS.indexOf(this.data_.preselect as LocationId));
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, COLORS.background, 0.96).setOrigin(0);
     this.g = this.add.graphics();
@@ -186,6 +187,7 @@ export class LocationSelectScene extends Phaser.Scene {
       revivalLine(info.difficulty),
       `Стадия чумы ${plagueStage(now)}: ${stageEffectsText(plagueStage(now))}`,
       facelessLine(info.faceless, info.difficulty, plagueStage(now)),
+      ...corpseRuleLine(info.unlock.kind === 'dailyWindow'),
       dayPhase(now).night
         ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`
         : describePhase(now, formatDuration),
@@ -194,6 +196,14 @@ export class LocationSelectScene extends Phaser.Scene {
     ];
     this.detail.setText(lines.join('\n'));
   }
+}
+
+/** PRD §4: правило трупа во временной локации — до входа. */
+function corpseRuleLine(temporary: boolean): string[] {
+  if (!temporary) return [];
+  const exp = session.corpse?.expiresAtMs;
+  const left = exp ? ` (твои — ещё ${formatDuration(exp - clock.now())})` : '';
+  return [`Останки здесь лежат до следующего открытия окна${left}`];
 }
 
 /** PRD §5.4: риск встречи с Безликим — до входа. */

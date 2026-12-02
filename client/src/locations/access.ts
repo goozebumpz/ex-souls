@@ -45,6 +45,17 @@ export function checkUnlock(cond: UnlockCondition, ctx: AccessContext): UnlockSt
   }
 }
 
+/**
+ * Когда окно откроется в следующий раз (строго после `nowMs`); null — у условия нет окна.
+ * Останки во временной локации живут до этого момента (PRD §4).
+ */
+export function nextWindowStart(cond: UnlockCondition, nowMs: number): number | null {
+  if (cond.kind !== 'dailyWindow') return null;
+  const start = cond.startHourUtc * HOUR;
+  const sinceStart = (((nowMs - start) % DAY) + DAY) % DAY;
+  return nowMs + (DAY - sinceStart);
+}
+
 export type LocationAccess =
   /** Карты ещё нет: видно в списке, войти нельзя; условие показывается заранее. */
   | { kind: 'soon'; unlock: UnlockState }

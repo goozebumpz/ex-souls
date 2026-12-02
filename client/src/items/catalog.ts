@@ -262,6 +262,25 @@ export const ITEMS = {
     color: 0xd8cfb0,
     glyph: 'Зп',
   },
+  note_crypt_entrance: {
+    kind: 'lore',
+    name: 'Запись у входа в склеп',
+    description:
+      'Нацарапано на камне у самого порога: «Печать держит, пока горит зола. Зола гаснет. Кто прочтёт — не задерживайся». Ниже — ещё одна строка, стёртая ладонью.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  ash_blade: {
+    kind: 'weapon',
+    name: 'Зольный клинок',
+    description:
+      'Лезвие из чёрного металла, тёплое на ощупь. Склеп отдаёт его неохотно: такие клинки клали в гроб, а не в руку.',
+    stack: 1,
+    color: 0x6a6a7a,
+    glyph: 'ЗК',
+    damage: 18,
+  },
   rune_purify: RUNE_PURIFY,
   rune_purify_2: rankedRune(RUNE_PURIFY, 2),
   rune_purify_3: rankedRune(RUNE_PURIFY, 3),

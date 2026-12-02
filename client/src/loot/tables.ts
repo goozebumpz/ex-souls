@@ -98,6 +98,32 @@ export const LOOT_TABLES = {
       { item: 'mana_draught', weight: 15 },
     ],
   },
+  /** Склеп Золы (сложность 3): железо, расходники, руны. */
+  chest_crypt: {
+    rolls: [2, 3],
+    entries: [
+      { item: 'iron_ingot', weight: 30, min: 1, max: 2 },
+      { item: 'cloth', weight: 20, min: 2, max: 3 },
+      { item: 'antidote', weight: 20 },
+      { item: 'mana_draught', weight: 15 },
+      { item: 'plantain_draught', weight: 15, min: 1, max: 2 },
+      { item: 'rune_ward', weight: 5 },
+      { item: 'rune_mend', weight: 5 },
+    ],
+  },
+  /** Сундук в зале печати: уникальный лут склепа (PRD §9.1). */
+  chest_crypt_rare: {
+    guaranteed: [{ item: 'iron_ingot', min: 2, max: 3 }],
+    rolls: 2,
+    entries: [
+      { item: 'ash_blade', weight: 25 },
+      { item: 'revival_talisman', weight: 20 },
+      { item: 'rune_purify', weight: 15 },
+      { item: 'rune_ward', weight: 15 },
+      { item: 'rune_mend', weight: 15 },
+      { item: 'mana_draught', weight: 20, min: 1, max: 2 },
+    ],
+  },
 } satisfies Record<string, LootTable>;
 
 export type LootTableId = keyof typeof LOOT_TABLES;

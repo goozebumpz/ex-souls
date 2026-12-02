@@ -46,6 +46,15 @@ export class GameSession {
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
   corpse: CorpseState | null = null;
 
+  /** Останки во временной локации истекли (окно открылось снова) — исчезают. true — исчезли. */
+  expireCorpse(nowMs: number): boolean {
+    const exp = this.corpse?.expiresAtMs;
+    if (exp === undefined || exp === null || nowMs < exp) return false;
+    this.corpse = null;
+    this.persist();
+    return true;
+  }
+
   constructor() {
     const player = this.loaded?.player;
     // Стартовый набор — только в новой игре: иначе его можно получать заново перезагрузкой.

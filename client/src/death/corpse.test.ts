@@ -19,6 +19,7 @@ describe('dropInventoryOnDeath', () => {
         { id: 'wood', count: 5 },
       ],
       snapshot: EMPTY_SNAPSHOT,
+      expiresAtMs: null,
     });
     expect(inv.usedSlots).toBe(0);
   });

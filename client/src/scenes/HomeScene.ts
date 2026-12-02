@@ -2,6 +2,8 @@ import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
 import { locationInfo } from '../locations/config.ts';
 import { session } from '../state/session.ts';
+import { clock } from '../time/clock.ts';
+import { formatDuration } from '../ui/format.ts';
 import type { HudMode } from '../ui/Hud.ts';
 import { bindFadingHint, fadeAreaTitle, moveLabel } from '../ui/hint.ts';
 import { addText } from '../ui/text.ts';
@@ -31,7 +33,9 @@ export class HomeScene extends ExplorationScene {
 
   create(): void {
     super.create();
-    if (this.afterDeath) this.remindAboutCorpse();
+    if (session.expireCorpse(clock.now())) {
+      this.toast('Останки во временной локации рассыпались: окно открылось снова.');
+    } else if (this.afterDeath) this.remindAboutCorpse();
     fadeAreaTitle(
       this,
       addText(this, GAME_WIDTH / 2, 14, 'Дом — окраина леса', { size: 16, hud: true }),
@@ -60,7 +64,9 @@ export class HomeScene extends ExplorationScene {
       return;
     }
     const place = locationInfo(corpse.locationId)?.name ?? corpse.locationId;
-    this.toast(`Ты очнулся у очага. Вещи остались: ${place}.`);
+    const exp = corpse.expiresAtMs;
+    const until = exp === null ? '' : ` Останки пролежат ${formatDuration(exp - clock.now())}.`;
+    this.toast(`Ты очнулся у очага. Вещи остались: ${place}.${until}`);
   }
 
   update(time: number, delta: number): void {

@@ -132,7 +132,8 @@ export function validCorpse(value: unknown): CorpseState | null {
       ? snap.bonfiresUsed.filter((i): i is number => Number.isInteger(i))
       : [],
   };
-  return { locationId: c.locationId, x: c.x, y: c.y, stacks, snapshot };
+  const expiresAtMs = typeof c.expiresAtMs === 'number' ? c.expiresAtMs : null;
+  return { locationId: c.locationId, x: c.x, y: c.y, stacks, snapshot, expiresAtMs };
 }
 
 function validPlayer(value: unknown): PlayerSave | undefined {

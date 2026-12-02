@@ -29,6 +29,7 @@ import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { isItemId, item } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
+import { nextWindowStart } from '../locations/access.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
@@ -286,6 +287,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
         this.player.y,
         this.snapshotLocation(),
       );
+      // Временная локация: останки — до следующего открытия окна (PRD §4).
+      const unlock = locationInfo(this.mapKey())?.unlock;
+      if (session.corpse && unlock) {
+        session.corpse.expiresAtMs = nextWindowStart(unlock, clock.now());
+      }
       // Правило второй смерти: прежние останки (если были) теряются.
       this.lostOldCorpse = previous !== null;
     }
@@ -575,7 +581,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const stores = [session.inventory, session.safe];
     for (const { pos, item: id } of this.world.pickups) {
       if (!isItemId(id)) throw new Error(`Unknown pickup item "${id}" on map "${this.mapKey()}"`);
-      if (item(id).kind === 'lore' && countIn(stores, id) > 0) continue;
+      // Записку и ключ, которые уже есть, не кладём снова (ключ после получения не пропадает).
+      const unique = item(id).kind === 'lore' || item(id).kind === 'key';
+      if (unique && countIn(stores, id) > 0) continue;
       this.spawnPile(
         pos.x,
         pos.y,

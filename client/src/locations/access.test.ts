@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type CorpseState, EMPTY_SNAPSHOT } from '../death/corpse.ts';
 import type { ItemId } from '../items/catalog.ts';
-import { type AccessContext, checkUnlock, locationAccess } from './access.ts';
+import { type AccessContext, checkUnlock, locationAccess, nextWindowStart } from './access.ts';
 import { LOCATIONS } from './config.ts';
 
 const HOUR = 60 * 60_000;
@@ -89,5 +89,23 @@ describe('locationAccess', () => {
     expect(
       locationAccess('village', LOCATIONS.village, ctx({ corpse, inventoryEmpty: false })),
     ).toMatchObject({ kind: 'paid', withItems: true });
+  });
+});
+
+describe('nextWindowStart: останки во временной локации', () => {
+  const cond = { kind: 'dailyWindow', startHourUtc: 18, hours: 3 } as const;
+  const day = Date.UTC(2026, 11, 2);
+  const h = (n: number) => n * 60 * 60_000;
+
+  it('погиб в окне — до открытия завтрашнего окна', () => {
+    expect(nextWindowStart(cond, day + h(19))).toBe(day + h(24 + 18));
+  });
+
+  it('погиб вне окна (забег за вещами) — до ближайшего открытия', () => {
+    expect(nextWindowStart(cond, day + h(10))).toBe(day + h(18));
+  });
+
+  it('постоянная локация — без срока', () => {
+    expect(nextWindowStart({ kind: 'always' }, day)).toBeNull();
   });
 });
