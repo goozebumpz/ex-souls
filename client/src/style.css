@@ -25,3 +25,17 @@ canvas {
   color: #c8b89a;
   font: 14px monospace;
 }
+
+/* Сейв изменён в другой вкладке: здесь больше не сохраняем (T-603). */
+#save-conflict {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 12px;
+  background: #6a2a2a;
+  color: #f0e0d0;
+  font: 13px monospace;
+  text-align: center;
+  z-index: 10;
+}

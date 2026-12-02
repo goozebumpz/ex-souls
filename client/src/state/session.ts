@@ -11,6 +11,7 @@ import { Infection } from '../infection/Infection.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
 import { MerchantState } from '../merchant/Merchant.ts';
+import { pushSave } from '../net/cloud.ts';
 import { clock } from '../time/clock.ts';
 import { type LocalSave, loadLocalSave, type PlayerSave, writeLocalSave } from './localSave.ts';
 import { Meter } from './Meter.ts';
@@ -147,7 +148,7 @@ export class GameSession {
   /** Сохранить всё, что должно пережить перезагрузку страницы. */
   persist(): void {
     const now = clock.now();
-    writeLocalSave({
+    const save: LocalSave = {
       version: 1,
       energy: this.energy.toSave(now),
       home: this.home.toSave(now),
@@ -168,7 +169,10 @@ export class GameSession {
         quickSelected: this.quick.selected,
         corpse: this.corpse,
       },
-    });
+    };
+    writeLocalSave(save);
+    // Сервер — основное хранилище (T-603); локальная копия — кеш для старта.
+    pushSave(save);
   }
 
   private restorePlayer(p: PlayerSave): void {

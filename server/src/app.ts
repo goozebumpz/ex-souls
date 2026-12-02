@@ -2,6 +2,7 @@ import { SCHEMA_VERSION } from '@ex-souls/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import type { Database } from './db/schema.ts';
+import { accountRoutes } from './routes/account.ts';
 
 export interface AppDeps {
   db: Kysely<Database>;
@@ -38,6 +39,7 @@ export function buildApp({ db, now, logger = false }: AppDeps): FastifyInstance 
     },
     { prefix: '/api' },
   );
+  app.register(accountRoutes(db, now), { prefix: '/api' });
 
   app.addHook('onClose', async () => {
     await db.destroy();

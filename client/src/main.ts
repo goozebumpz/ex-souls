@@ -1,4 +1,5 @@
 import './style.css';
+import { bootCloudSave } from './net/cloud.ts';
 import { OFFLINE, startClockResync, syncClock } from './time/clock.ts';
 
 /** Пауза между попытками связаться с сервером. */
@@ -20,7 +21,7 @@ function showStatus(text: string | null): void {
 }
 
 /**
- * Запуск (T-602): сначала серверное время, потом игра. Без сервера игра не стартует
+ * Запуск: серверное время (T-602), сейв с сервера (T-603), потом игра. Без сервера игра не стартует
  * (docs/server-plan.md); `?offline` — часы браузера, только для разработки.
  */
 async function boot(): Promise<void> {
@@ -30,6 +31,11 @@ async function boot(): Promise<void> {
     showStatus('Связь с сервером…');
     while (!(await syncClock())) {
       showStatus('Нет связи с сервером. Пробуем снова…');
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    }
+    showStatus('Загрузка сохранения…');
+    while (!(await bootCloudSave())) {
+      showStatus('Не удалось загрузить сохранение. Пробуем снова…');
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
     showStatus(null);

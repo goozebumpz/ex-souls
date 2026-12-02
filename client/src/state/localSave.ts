@@ -106,6 +106,25 @@ function validProgress(value: unknown): ProgressSave {
   };
 }
 
+/** Сейв как есть, без проверки — для переноса на сервер (T-603). null — нет или битый JSON. */
+export function readRawSave(): unknown {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Положить сейв с сервера в локальный кеш; проверку делает `loadLocalSave` при загрузке. */
+export function writeRawSave(save: unknown): void {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+    // Нет хранилища — игра начнётся с нуля, а сервер сохранит прогресс дальше.
+  }
+}
+
 export function writeLocalSave(save: LocalSave): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(save));

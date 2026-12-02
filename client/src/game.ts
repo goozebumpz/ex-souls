@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from './config.ts';
 import { input } from './input/index.ts';
+import { flushSaveOnExit, resetCloudSave } from './net/cloud.ts';
 import { BootScene } from './scenes/BootScene.ts';
 import { ControlsScene } from './scenes/ControlsScene.ts';
 import { HomeScene } from './scenes/HomeScene.ts';
@@ -61,9 +62,14 @@ const game = new Phaser.Game({
 const surface = document.getElementById('app');
 if (surface) input.attach(surface);
 // Уход со страницы (перезагрузка, закрытие, сворачивание вкладки) — сохраняемся.
-window.addEventListener('pagehide', () => session.persist());
+// На сервер — сразу, без паузы: страница может не дожить до отложенной отправки.
+const saveNow = () => {
+  session.persist();
+  flushSaveOnExit();
+};
+window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') session.persist();
+  if (document.visibilityState === 'hidden') saveNow();
 });
 // Ввод опрашивается раз в кадр до update() сцен.
 game.events.on(Phaser.Core.Events.PRE_STEP, () => input.update());
@@ -74,8 +80,9 @@ if (DEBUG) {
     game,
     session,
     /** Новая игра: удалить сейв и перезагрузить, не записывая текущее состояние при уходе. */
-    resetSave: () => {
+    resetSave: async () => {
       session.persist = () => {};
+      await resetCloudSave();
       window.localStorage.removeItem('ex-souls.save.v1');
       window.location.reload();
     },
