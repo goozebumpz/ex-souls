@@ -1,5 +1,5 @@
 import type { CorpseState } from '@ex-souls/shared/death/corpse.ts';
-import { Energy } from '@ex-souls/shared/energy/Energy.ts';
+import { Energy, type EnergySave } from '@ex-souls/shared/energy/Energy.ts';
 import { FoodBuff } from '@ex-souls/shared/food/FoodBuff.ts';
 import { HomeState } from '@ex-souls/shared/home/HomeState.ts';
 import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
@@ -138,7 +138,12 @@ export class GameSession {
     return true;
   }
 
-  /** Списать энергию на вход в локацию. false — не хватает. */
+  /** Энергия после списания сервером за вход (T-605). */
+  applyServerEnergy(save: EnergySave): void {
+    this.energy.restore(save, clock.now());
+  }
+
+  /** Списать энергию на вход в локацию (только `?offline`). false — не хватает. */
   spendEnergy(cost: number): boolean {
     const ok = this.energy.trySpend(cost, clock.now());
     if (ok) this.persist();

@@ -1,6 +1,8 @@
+import { locationInfo } from '@ex-souls/shared/locations/config.ts';
 import { readRawSave, writeRawSave } from '../state/localSave.ts';
 import { api, getToken, setToken } from './api.ts';
 import { CloudSave, type CloudTransport, type PutResult } from './CloudSave.ts';
+import { resolveSortiesOnBoot } from './sortieBoot.ts';
 
 let cloud: CloudSave | null = null;
 
@@ -48,6 +50,8 @@ async function fetchSave(): Promise<ServerSave | 'unauthorized'> {
 export async function bootCloudSave(): Promise<boolean> {
   try {
     if (!getToken()) await newGuest();
+    // Брошенная вылазка — смерть: сервер меняет сейв до того, как мы его заберём (T-605).
+    await resolveSortiesOnBoot((id) => locationInfo(id)?.name ?? id);
     let server = await fetchSave();
     // Токен не узнан (например, база сервера пересоздана) — новый гость, локальный сейв перенесём.
     if (server === 'unauthorized') {
@@ -71,6 +75,15 @@ export async function bootCloudSave(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Перед стартом вылазки: отправить сейв и придержать записи (T-605). */
+export async function holdCloud(): Promise<boolean> {
+  return cloud ? cloud.hold() : true;
+}
+
+export function releaseCloud(revision?: number): void {
+  cloud?.release(revision);
 }
 
 /** Отправить сейв на сервер (с паузой; без сервера — ничего). */

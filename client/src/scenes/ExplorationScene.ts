@@ -54,9 +54,10 @@ import type { CropKind } from '../home/crops.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { MERCHANTS, type MerchantId } from '../merchant/Merchant.ts';
+import { endSortie, type Sortie, startSortie } from '../net/sortie.ts';
 import { sortieLoot } from '../omen/loot.ts';
 import { session } from '../state/session.ts';
-import { clock } from '../time/clock.ts';
+import { clock, OFFLINE } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';
 import { formatLongDuration } from '../ui/format.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
@@ -126,6 +127,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private revivalsUsed = 0;
   /** Платных воскрешений в этой вылазке: цена удваивается (PRD §4). */
   private paidRevives = 0;
+  /** Запрос старта вылазки в пути — второй не шлём. */
+  private entering = false;
   /** Эта смерть заменила непобранные останки. */
   private lostOldCorpse = false;
   private prompt!: Phaser.GameObjects.Text;
@@ -141,6 +144,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return false;
   }
 
+  /** Вылазка на сервере (T-605): параметры выдал сервер. Дом и `?offline` — null. */
+  protected currentSortie(): Sortie | null {
+    return null;
+  }
+
   /** Ключ Tiled-карты; локации берут его из конфига. */
   protected tilemapKey(): string {
     return this.mapKey();
@@ -152,8 +160,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
    */
   private rollVariant(): void {
     const snap = this.runSnapshot();
-    this.variantSeed = snap?.seed ?? newSeed();
-    this.variantNight = snap ? snap.night : nightFactor(clock.now()) >= 0.5;
+    // Сид и ночь: снимок при смерти (забег за вещами), иначе — от сервера, иначе (offline) — свои.
+    const params = this.currentSortie()?.params;
+    this.variantSeed = snap?.seed ?? params?.seed ?? newSeed();
+    this.variantNight = snap ? snap.night : (params?.night ?? nightFactor(clock.now()) >= 0.5);
     const rng = seededRng(this.variantSeed);
     const pools = locationInfo(this.mapKey())?.pools ?? {};
     const tags = (list: { tags: VariantTags }[]) => list.map((s) => s.tags);
@@ -182,8 +192,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   create(): void {
     fadeIn(this);
-    this.plague = session.plagueStage(clock.now());
-    this.omen = omenEffects(omenOf(clock.now()));
+    // Стадия и знамение — от сервера на входе (T-605); дома и в `?offline` — свои.
+    const params = this.currentSortie()?.params;
+    this.plague = params?.stage ?? session.plagueStage(clock.now());
+    this.omen = omenEffects(params?.omen ?? omenOf(clock.now()));
     this.world = createWorld(this, this.tilemapKey());
     this.rollVariant();
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
@@ -418,6 +430,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.scene.stop(SceneKey.Loot);
     // Дом — безопасное место: там вещи не теряются.
     const inSortie = this.hudMode() === 'sortie';
+    const sortie = this.currentSortie();
+    if (sortie) endSortie(sortie.id, 'death');
     if (inSortie) {
       const previous = session.corpse;
       session.corpse = dropInventoryOnDeath(
@@ -519,8 +533,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private spawnCorpse(): void {
     const state = session.corpse;
     if (!state || state.locationId !== this.mapKey()) return;
+    // Вылазка была брошена (перезагрузка) — место смерти неизвестно: останки у входа.
+    const { spawn } = this.world;
+    const placed = state.atEntrance ? { ...state, x: spawn.x + 16, y: spawn.y } : state;
     this.interactables.push(
-      new Corpse(this, state, () => {
+      new Corpse(this, placed, () => {
         session.corpse = null;
         this.hud.toast('Вещи возвращены', 2000);
       }),
@@ -928,6 +945,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private leaveThrough(exit: Exit): void {
     if (exit.target === 'home') {
       // Обратная дорога уже оплачена входом (PRD §3).
+      const sortie = this.currentSortie();
+      if (sortie) endSortie(sortie.id, 'exit');
       fadeToScene(this, SceneKey.Home);
       return;
     }
@@ -940,13 +959,32 @@ export abstract class ExplorationScene extends Phaser.Scene {
     session.modalOpen = true;
     this.scene.launch(SceneKey.LocationSelect, {
       preselect: exit.target,
-      onEnter: (locationId: LocationId, corpseRun: boolean) =>
-        this.enterLocation(locationId, corpseRun),
+      onEnter: (locationId: LocationId, corpseRun: boolean, force: boolean) =>
+        void this.enterLocation(locationId, corpseRun, force),
     });
   }
 
   /** Вход из экрана выбора: забег за вещами бесплатный, иначе — за энергию. */
-  private enterLocation(locationId: LocationId, corpseRun: boolean): void {
+  private async enterLocation(
+    locationId: LocationId,
+    corpseRun: boolean,
+    force: boolean,
+  ): Promise<void> {
+    if (!OFFLINE) {
+      // Вход решает сервер (T-605): условие, энергия, забег за вещами; он же выдаёт параметры.
+      if (this.entering) return;
+      this.entering = true;
+      this.hud.toast('В дорогу…', 1500);
+      const result = await startSortie(locationId, force);
+      this.entering = false;
+      if (!result.ok) {
+        this.hud.toast(result.message, 3000);
+        return;
+      }
+      const { sortie } = result;
+      fadeToScene(this, SceneKey.Location, { locationId, corpseRun: sortie.corpseRun, sortie });
+      return;
+    }
     if (corpseRun) {
       fadeToScene(this, SceneKey.Location, { locationId, corpseRun: true });
       return;

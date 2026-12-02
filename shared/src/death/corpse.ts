@@ -37,6 +37,11 @@ export interface CorpseState {
    * null — постоянная локация, лежат до подбора.
    */
   expiresAtMs: number | null;
+  /**
+   * Место смерти неизвестно (вылазка брошена — перезагрузка, закрытая вкладка, T-605):
+   * останки лежат у входа в локацию, `x`/`y` не используются.
+   */
+  atEntrance?: boolean;
 }
 
 export const EMPTY_SNAPSHOT: LocationSnapshot = {

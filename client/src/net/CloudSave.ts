@@ -29,6 +29,10 @@ export class CloudSave {
   private pending: unknown = null;
   private hasPending = false;
   private inFlight = false;
+  /** Текущий запрос — чтобы дождаться его в `hold`. */
+  private current: Promise<void> | null = null;
+  /** Записи придержаны: сервер сам меняет сейв (старт вылазки, T-605). */
+  private held = false;
   private timer: unknown = null;
   private readonly transport: CloudTransport;
   private readonly debounceMs: number;
@@ -50,6 +54,7 @@ export class CloudSave {
     if (this.conflict) return;
     this.pending = save;
     this.hasPending = true;
+    if (this.held) return;
     if (this.timer !== null) this.clearTimer(this.timer);
     this.timer = this.setTimer(() => {
       this.timer = null;
@@ -59,17 +64,48 @@ export class CloudSave {
 
   /** Отправить накопленное сейчас. Пока идёт запрос — новое уйдёт следом. */
   async flush(): Promise<void> {
-    if (this.conflict || this.inFlight || !this.hasPending) return;
+    if (this.conflict || this.held || this.inFlight || !this.hasPending) return;
     const save = this.pending;
     this.hasPending = false;
     this.inFlight = true;
-    try {
-      const result = await this.transport.put(save, this.revision, false);
-      this.handle(result, save);
-    } finally {
-      this.inFlight = false;
-    }
+    this.current = (async () => {
+      try {
+        const result = await this.transport.put(save, this.revision, false);
+        this.handle(result, save);
+      } finally {
+        this.inFlight = false;
+      }
+    })();
+    await this.current;
+    this.current = null;
     if (this.hasPending && this.timer === null) await this.flush();
+  }
+
+  /**
+   * Отправить всё накопленное, дождаться ответа и придержать новые записи: дальше сейв меняет
+   * сервер (старт вылазки) и выдаёт новую ревизию — см. `release`. false — запись не прошла.
+   */
+  async hold(): Promise<boolean> {
+    if (this.timer !== null) {
+      this.clearTimer(this.timer);
+      this.timer = null;
+    }
+    if (this.current) await this.current;
+    if (this.hasPending) await this.flush();
+    this.held = true;
+    return !this.conflict && !this.hasPending;
+  }
+
+  /** Снять придержку; `revision` — ревизия после изменения на сервере. */
+  release(revision?: number): void {
+    if (revision !== undefined) this.revision = revision;
+    this.held = false;
+    if (this.hasPending && this.timer === null) {
+      this.timer = this.setTimer(() => {
+        this.timer = null;
+        void this.flush();
+      }, this.debounceMs);
+    }
   }
 
   /**

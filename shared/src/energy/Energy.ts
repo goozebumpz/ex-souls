@@ -27,6 +27,13 @@ export class Energy {
     this.regen(nowMs);
   }
 
+  /** Принять состояние с сервера (он списал энергию за вход, T-605). */
+  restore(save: EnergySave, nowMs: number): void {
+    this.value = clampValue(save.value, this.max);
+    this.anchorMs = save.anchorMs;
+    this.regen(nowMs);
+  }
+
   /** Текущая энергия с учётом накопленной регенерации. */
   current(nowMs: number): number {
     this.regen(nowMs);

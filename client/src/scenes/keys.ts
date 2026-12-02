@@ -1,3 +1,4 @@
+import type { Sortie } from '../net/sortie.ts';
 export const SceneKey = {
   Boot: 'Boot',
   MainMenu: 'MainMenu',
@@ -22,4 +23,6 @@ export interface LocationSceneData {
   locationId: string;
   /** Забег за вещами (PRD §4): вход бесплатный, зачищенное не возрождается. */
   corpseRun?: boolean;
+  /** Вылазка на сервере (T-605): id и параметры; нет — `?offline`. */
+  sortie?: Sortie;
 }

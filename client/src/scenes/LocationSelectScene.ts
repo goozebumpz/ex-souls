@@ -44,7 +44,7 @@ export interface LocationSelectData {
   /** Какая локация выбрана при открытии (куда вела дорога). */
   preselect?: string;
   /** Вход: окно уже закрыто; энергию списывает вызывающий (кроме забега за вещами). */
-  onEnter: (locationId: LocationId, corpseRun: boolean) => void;
+  onEnter: (locationId: LocationId, corpseRun: boolean, force: boolean) => void;
 }
 
 /**
@@ -175,7 +175,7 @@ export class LocationSelectScene extends Phaser.Scene {
   private leave(id: LocationId, corpseRun: boolean): void {
     input.consume('confirm', 'interact', 'takeAll');
     this.scene.stop();
-    this.data_.onEnter(id, corpseRun);
+    this.data_.onEnter(id, corpseRun, FORCED_OPEN.has(id));
   }
 
   private render(): void {

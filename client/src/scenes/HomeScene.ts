@@ -1,6 +1,7 @@
 import { locationInfo } from '@ex-souls/shared/locations/config.ts';
 import { COLORS, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
+import { takeBootNotice } from '../net/sortieBoot.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { formatDuration } from '../ui/format.ts';
@@ -33,7 +34,9 @@ export class HomeScene extends ExplorationScene {
 
   create(): void {
     super.create();
-    if (session.expireCorpse(clock.now())) {
+    const notice = takeBootNotice();
+    if (notice) this.toast(notice);
+    else if (session.expireCorpse(clock.now())) {
       this.toast('Останки во временной локации рассыпались: окно открылось снова.');
     } else if (this.afterDeath) this.remindAboutCorpse();
     fadeAreaTitle(

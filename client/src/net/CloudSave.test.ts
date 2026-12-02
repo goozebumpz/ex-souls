@@ -129,3 +129,24 @@ describe('CloudSave', () => {
     expect(s.calls).toEqual([{ save: { n: 1 }, revision: 0, keepalive: true }]);
   });
 });
+
+describe('CloudSave: старт вылазки', () => {
+  it('hold отправляет накопленное и придерживает новое; release — с ревизией сервера', async () => {
+    const t = timers();
+    const s = server();
+    const cloud = new CloudSave(s.transport, 0, t);
+    cloud.push({ n: 1 });
+    expect(await cloud.hold()).toBe(true);
+    expect(s.calls).toHaveLength(1);
+    expect(cloud.revision).toBe(1);
+    // Пока придержано — ничего не уходит.
+    cloud.push({ n: 2 });
+    expect(t.count).toBe(0);
+    s.bump(); // сервер сам изменил сейв (списал энергию) → ревизия 2
+    cloud.release(2);
+    t.fire();
+    await tick();
+    expect(s.calls.at(-1)).toEqual({ save: { n: 2 }, revision: 2, keepalive: false });
+    expect(cloud.conflict).toBe(false);
+  });
+});
