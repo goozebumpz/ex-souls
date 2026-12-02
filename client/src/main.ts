@@ -11,6 +11,7 @@ import { LocationScene } from './scenes/LocationScene.ts';
 import { LocationSelectScene } from './scenes/LocationSelectScene.ts';
 import { LootScene } from './scenes/LootScene.ts';
 import { MainMenuScene } from './scenes/MainMenuScene.ts';
+import { MerchantScene } from './scenes/MerchantScene.ts';
 import { SeedScene } from './scenes/SeedScene.ts';
 import { StorageScene } from './scenes/StorageScene.ts';
 import { WorkbenchScene } from './scenes/WorkbenchScene.ts';
@@ -46,6 +47,7 @@ const game = new Phaser.Game({
     StorageScene,
     WorkbenchScene,
     JournalScene,
+    MerchantScene,
     SeedScene,
     LocationSelectScene,
   ],

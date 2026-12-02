@@ -64,6 +64,7 @@ export class Hud {
   private readonly energyTimer: Phaser.GameObjects.Text | null;
   private readonly harvestText: Phaser.GameObjects.Text | null;
   private readonly plagueText: Phaser.GameObjects.Text | null;
+  private readonly coinsText: Phaser.GameObjects.Text | null;
   /** Фаза дня (PRD §5.3): дома — для планирования вылазки, в вылазке — сколько до рассвета. */
   private readonly phaseText: Phaser.GameObjects.Text;
   /** Имя босса над его полоской HP (PRD §6). */
@@ -111,6 +112,10 @@ export class Hud {
     this.plagueText =
       mode === 'home'
         ? fixed(addText(scene, GAME_WIDTH - 8, 44, '', { originX: 1, color: COLORS.infectionText }))
+        : null;
+    this.coinsText =
+      mode === 'home'
+        ? fixed(addText(scene, GAME_WIDTH - 8, 62, '', { originX: 1, color: COLORS.accent }))
         : null;
     this.phaseText = fixed(
       addText(scene, GAME_WIDTH - 8, mode === 'home' ? 53 : 9, '', {
@@ -235,6 +240,7 @@ export class Hud {
     this.harvestText?.setText(
       `Сбор сегодня ${home.harvestsToday(now)}/${home.dailyLimit} · сброс через ${formatDuration(home.msToDailyReset(now))}`,
     );
+    this.coinsText?.setText(`Монеты: ${session.coins}`);
     this.plagueText?.setText(describeStage(now, formatLongDuration, session.plagueVictories));
     const width = 70;
     const x = GAME_WIDTH - 8 - width;

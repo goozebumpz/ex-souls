@@ -76,6 +76,8 @@ export interface World {
   gardens: Phaser.Math.Vector2[];
   /** Грядки в порядке открытия уровнями постройки. */
   plots: Phaser.Math.Vector2[];
+  /** Торговец (дом). */
+  merchants: Phaser.Math.Vector2[];
   /** Боссы (арена). */
   bosses: BossSpawn[];
   /** Барьер арены (PRD §6): прямоугольники, которые закрываются, когда босс заметил игрока. */
@@ -147,6 +149,7 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     gardens: points('garden'),
     plots: points('plot'),
     bonfires: points('bonfire'),
+    merchants: points('merchant'),
     bosses: objects
       .filter((o) => o.name === 'boss')
       .map((o) => ({

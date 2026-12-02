@@ -5,6 +5,7 @@ import type { GardenSave } from '../home/Garden.ts';
 import type { HomeSave } from '../home/HomeState.ts';
 import { type ItemId, isItemId, item } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
+import type { MerchantSave } from '../merchant/Merchant.ts';
 
 /** Игрок: инвентарь вылазки, экипировка, быстрые слоты, останки. */
 export interface PlayerSave {
@@ -40,6 +41,10 @@ export interface LocalSave {
   progress?: ProgressSave;
   /** Найденные записки (журнал, PRD §11). */
   journal?: string[];
+  /** Кошелёк (PRD §10). */
+  coins?: number;
+  /** Дневные лимиты торговца. */
+  merchant?: MerchantSave;
 }
 
 export interface ProgressSave {
@@ -76,6 +81,10 @@ export function loadLocalSave(): LocalSave | null {
       garden: typeof data.garden === 'object' && data.garden !== null ? data.garden : undefined,
       foodBuff: data.foodBuff ?? null,
       progress: validProgress(data.progress),
+      coins:
+        typeof data.coins === 'number' && Number.isFinite(data.coins) ? Math.max(0, data.coins) : 0,
+      merchant:
+        typeof data.merchant === 'object' && data.merchant !== null ? data.merchant : undefined,
       journal: Array.isArray(data.journal)
         ? data.journal.filter((id): id is string => typeof id === 'string')
         : [],

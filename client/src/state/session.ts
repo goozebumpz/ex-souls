@@ -9,6 +9,7 @@ import { type ItemId, item } from '../items/catalog.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory, type Stack } from '../items/Inventory.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
+import { MerchantState } from '../merchant/Merchant.ts';
 import { activeRollbacks, plagueStage } from '../plague/stage.ts';
 import { clock } from '../time/clock.ts';
 import { type LocalSave, loadLocalSave, type PlayerSave, writeLocalSave } from './localSave.ts';
@@ -47,6 +48,26 @@ export class GameSession {
   modalOpen = false;
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
   corpse: CorpseState | null = null;
+  /** Кошелёк (PRD §10): монеты не занимают слотов и не теряются при смерти. */
+  coins = this.loaded?.coins ?? 0;
+  /** Дневные лимиты торговца. */
+  readonly merchant = new MerchantState(this.loaded?.merchant, clock.now());
+
+  /** Монеты из инвентаря — в кошелёк. Возвращает, сколько добавилось. */
+  collectCoins(): number {
+    let added = 0;
+    this.inventory.slots.forEach((stack, i) => {
+      if (!stack || item(stack.id).kind !== 'currency') return;
+      added += stack.count;
+      this.inventory.slots[i] = null;
+    });
+    if (added > 0) {
+      this.coins += added;
+      this.persist();
+    }
+    return added;
+  }
+
   /** Журнал: найденные записки (PRD §11). */
   readonly journal = new Set<string>(this.loaded?.journal ?? []);
 
@@ -136,6 +157,8 @@ export class GameSession {
       foodBuff: this.foodBuff.toSave(now),
       progress: { bosses: [...this.bossesDefeated], victories: this.plagueVictories },
       journal: [...this.journal],
+      coins: this.coins,
+      merchant: this.merchant.toSave(),
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,

@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 23,
+ "nextobjectid": 24,
  "layers": [
   {
    "id": 1,
@@ -1978,6 +1978,18 @@
      "width": 0,
      "x": 264,
      "y": 168
+    },
+    {
+     "height": 0,
+     "id": 23,
+     "name": "merchant",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 328,
+     "y": 264
     }
    ]
   }

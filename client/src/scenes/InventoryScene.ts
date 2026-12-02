@@ -305,6 +305,9 @@ export class InventoryScene extends Phaser.Scene {
       case 'talisman':
         this.setStatus('Талисман сработает сам при смерти в вылазке. Должен быть в инвентаре');
         return;
+      case 'currency':
+        this.setStatus('Монеты уходят в кошелёк');
+        return;
       case 'note':
         this.setStatus('Записка. Прочитать — в журнале');
         return;

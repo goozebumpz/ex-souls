@@ -6,6 +6,7 @@ export const SceneKey = {
   Location: 'Location',
   Inventory: 'Inventory',
   Journal: 'Journal',
+  Merchant: 'Merchant',
   Loot: 'Loot',
   Storage: 'Storage',
   Workbench: 'Workbench',

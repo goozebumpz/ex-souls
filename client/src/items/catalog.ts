@@ -33,6 +33,8 @@ export type ItemDef =
   | (ItemBase & { kind: 'lore' })
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
   | (ItemBase & { kind: 'key' })
+  /** Монеты: при подборе уходят в кошелёк (PRD §10), слот не занимают. */
+  | (ItemBase & { kind: 'currency' })
   /** Записка: при подборе уходит в журнал (lore/notes.ts), слот не занимает. */
   | (ItemBase & { kind: 'note' })
   /** Талисман воскрешения (PRD §4): тратится при смерти в вылазке, см. death/revival.ts. */
@@ -356,6 +358,14 @@ export const ITEMS = {
     stack: 1,
     color: 0xd8cfb0,
     glyph: 'Зп',
+  },
+  coins: {
+    kind: 'currency',
+    name: 'Монеты',
+    description: 'Старые монеты Ордена, стёртые до блеска. Брен берёт их без вопросов.',
+    stack: MAX_STACK,
+    color: 0xd8b040,
+    glyph: 'Мн',
   },
   rune_purify: RUNE_PURIFY,
   rune_purify_2: rankedRune(RUNE_PURIFY, 2),

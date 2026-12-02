@@ -14,6 +14,7 @@ import { Corpse } from '../entities/Corpse.ts';
 import { GardenView } from '../entities/GardenView.ts';
 import type { Interactable } from '../entities/Interactable.ts';
 import { LootPile } from '../entities/LootPile.ts';
+import { MerchantView } from '../entities/MerchantView.ts';
 import { Mob, type MobContext } from '../entities/Mob.ts';
 import { INFECTION_THRESHOLD_EVENT, Player } from '../entities/Player.ts';
 import { PlotView } from '../entities/PlotView.ts';
@@ -40,6 +41,7 @@ import { PLAGUE, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { emptyLootWeight, NIGHT, nightFactor, nightScale } from '../time/dayNight.ts';
+import { floatText } from '../ui/floatText.ts';
 import { formatLongDuration } from '../ui/format.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
 import { addText } from '../ui/text.ts';
@@ -175,6 +177,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
     this.plots = this.spawnPlots();
     this.bonfires = this.spawnBonfires();
+    const merchants = this.world.merchants.map(
+      (p) => new MerchantView(this, p.x, p.y, () => this.openMerchant()),
+    );
     this.restoreGround();
     this.spawnPickups();
     this.actionables = [
@@ -184,6 +189,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       ...gardens,
       ...this.plots,
       ...this.bonfires,
+      ...merchants,
     ];
     this.spawnCorpse();
     this.dying = false;
@@ -229,6 +235,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Workbench);
       this.scene.stop(SceneKey.Seeds);
       this.scene.stop(SceneKey.Journal);
+      this.scene.stop(SceneKey.Merchant);
       this.scene.stop(SceneKey.LocationSelect);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
@@ -256,6 +263,11 @@ export abstract class ExplorationScene extends Phaser.Scene {
         ? { name: boss.cfg.name, ratio: boss.health.ratio }
         : null,
     );
+    const coins = session.collectCoins();
+    if (coins > 0)
+      floatText(this, this.player.x, this.player.y - 20, `+${coins} монет`, {
+        color: COLORS.accent,
+      });
     for (const id of session.collectNotes()) {
       this.hud.toast(`В журнале: ${item(id).name}. ${input.label('journal')} — читать`, 3000);
     }
@@ -551,6 +563,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
       recipes: cfg.recipes,
       building: kind,
     });
+  }
+
+  /** Торговец (PRD §10): купить и продать, дневные лимиты. */
+  private openMerchant(): void {
+    session.modalOpen = true;
+    this.scene.launch(SceneKey.Merchant);
   }
 
   private openStorage(): void {

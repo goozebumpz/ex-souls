@@ -19,12 +19,14 @@ export interface LootTable {
 
 /**
  * Таблицы дропа MVP (деревня, сложность 1: «базовый лут, железо, трава» — PRD §3).
+ * Монеты (PRD §10) — с мобов и сундуков; при подборе уходят в кошелёк.
  * Позже — редактирование в админке (T-702/T-704) и бонус редкости ночью (T-210).
  */
 export const LOOT_TABLES = {
   husk: {
     rolls: 1,
     entries: [
+      { item: 'coins', weight: 25, min: 1, max: 3 },
       { item: null, weight: 50 },
       { item: 'herb', weight: 25 },
       { item: 'wood', weight: 15, min: 1, max: 2 },
@@ -34,6 +36,7 @@ export const LOOT_TABLES = {
   hound: {
     rolls: 1,
     entries: [
+      { item: 'coins', weight: 20, min: 1, max: 2 },
       { item: null, weight: 60 },
       { item: 'cloth', weight: 25 },
       { item: 'herb', weight: 15 },
@@ -42,6 +45,7 @@ export const LOOT_TABLES = {
   spitter: {
     rolls: 1,
     entries: [
+      { item: 'coins', weight: 25, min: 2, max: 4 },
       { item: null, weight: 40 },
       { item: 'herb', weight: 35, min: 1, max: 2 },
       { item: 'cloth', weight: 15 },
@@ -52,6 +56,7 @@ export const LOOT_TABLES = {
   brute: {
     rolls: 2,
     entries: [
+      { item: 'coins', weight: 30, min: 3, max: 6 },
       { item: null, weight: 30 },
       { item: 'iron_ore', weight: 40, min: 1, max: 2 },
       { item: 'wood', weight: 20, min: 2, max: 3 },
@@ -60,7 +65,11 @@ export const LOOT_TABLES = {
   },
   /** Элита: гарантированный лут и памятная вещь. */
   bellringer: {
-    guaranteed: [{ item: 'iron_ore', min: 2, max: 3 }, { item: 'shepherd_bell' }],
+    guaranteed: [
+      { item: 'coins', min: 12, max: 20 },
+      { item: 'iron_ore', min: 2, max: 3 },
+      { item: 'shepherd_bell' },
+    ],
     rolls: 2,
     entries: [
       { item: 'plantain_draught', weight: 35, min: 1, max: 2 },
@@ -73,6 +82,7 @@ export const LOOT_TABLES = {
     ],
   },
   chest_village: {
+    guaranteed: [{ item: 'coins', min: 3, max: 8 }],
     rolls: [2, 3],
     entries: [
       { item: 'herb', weight: 30, min: 1, max: 3 },
@@ -86,7 +96,10 @@ export const LOOT_TABLES = {
     ],
   },
   chest_village_rare: {
-    guaranteed: [{ item: 'plantain_draught', min: 2, max: 2 }],
+    guaranteed: [
+      { item: 'coins', min: 12, max: 20 },
+      { item: 'plantain_draught', min: 2, max: 2 },
+    ],
     rolls: 2,
     entries: [
       { item: 'iron_ore', weight: 45, min: 2, max: 3 },
@@ -100,6 +113,7 @@ export const LOOT_TABLES = {
   },
   /** Склеп Золы (сложность 3): железо, расходники, руны. */
   chest_crypt: {
+    guaranteed: [{ item: 'coins', min: 8, max: 15 }],
     rolls: [2, 3],
     entries: [
       { item: 'iron_ingot', weight: 30, min: 1, max: 2 },
@@ -113,7 +127,10 @@ export const LOOT_TABLES = {
   },
   /** Сундук в зале печати: уникальный лут склепа (PRD §9.1). */
   chest_crypt_rare: {
-    guaranteed: [{ item: 'iron_ingot', min: 2, max: 3 }],
+    guaranteed: [
+      { item: 'coins', min: 25, max: 40 },
+      { item: 'iron_ingot', min: 2, max: 3 },
+    ],
     rolls: 2,
     entries: [
       { item: 'ash_blade', weight: 25 },
@@ -127,6 +144,7 @@ export const LOOT_TABLES = {
   /** Чумной хранитель (PRD §6): эссенция — для рун ранга III; плюс хороший лут. */
   boss_keeper: {
     guaranteed: [
+      { item: 'coins', min: 60, max: 90 },
       { item: 'keeper_essence', min: 1, max: 2 },
       { item: 'iron_ingot', min: 3, max: 4 },
     ],
