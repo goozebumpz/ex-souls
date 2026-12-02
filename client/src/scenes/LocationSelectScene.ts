@@ -9,6 +9,7 @@ import { item } from '../items/catalog.ts';
 import { isTemporary, type LocationAccess, locationAccess } from '../locations/access.ts';
 import { LOCATION_IDS, LOCATIONS, type LocationId } from '../locations/config.ts';
 import { MANUAL_SWITCHES } from '../locations/switches.ts';
+import { describeOmenEffects, OMENS, omenEffects, omenOf } from '../omen/omens.ts';
 import { stageEffectsText } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
@@ -204,7 +205,8 @@ export class LocationSelectScene extends Phaser.Scene {
       `Награда: ${info.reward}`,
       revivalLine(info.difficulty),
       `Стадия чумы ${session.plagueStage(now)}: ${stageEffectsText(session.plagueStage(now))}`,
-      facelessLine(info.faceless, info.difficulty, session.plagueStage(now)),
+      `Знамение дня: ${OMENS[omenOf(now)].name} — ${describeOmenEffects(omenOf(now))}`,
+      facelessLine(info.faceless, info.difficulty, session.plagueStage(now), now),
       ...corpseRuleLine(isTemporary(info.unlock)),
       dayPhase(now).night
         ? `${describePhase(now, formatDuration)}: заражение ×${NIGHT.infection}, мобы замечают дальше, лут щедрее`
@@ -225,9 +227,9 @@ function corpseRuleLine(temporary: boolean): string[] {
 }
 
 /** PRD §5.4: риск встречи с Безликим — до входа. */
-function facelessLine(allowed: boolean, difficulty: number, stage: number): string {
+function facelessLine(allowed: boolean, difficulty: number, stage: number, now: number): string {
   if (!allowed) return 'Безликий сюда не приходит';
-  return `Безликий (только ночью): шанс ~${Math.round(facelessChance(difficulty, stage) * 100)}%`;
+  return `Безликий (только ночью): шанс ~${Math.round(facelessChance(difficulty, stage, omenEffects(omenOf(now)).faceless) * 100)}%`;
 }
 
 /** PRD §4: лимит воскрешений показывается до входа. */

@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { COLORS } from '../config.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { LootContainer } from '../loot/LootContainer.ts';
-import { LOOT_TABLES, type LootTableId, rollLoot } from '../loot/tables.ts';
+import { LOOT_TABLES, type LootTableId } from '../loot/tables.ts';
+import { sortieLoot } from '../omen/loot.ts';
 import { clock } from '../time/clock.ts';
-import { emptyLootWeight } from '../time/dayNight.ts';
 import type { Interactable } from './Interactable.ts';
 
 const WIDTH = 14;
@@ -51,9 +51,7 @@ export class Chest extends Phaser.GameObjects.Sprite implements Interactable {
   }
 
   open(): LootContainer {
-    this.container ??= new LootContainer(
-      rollLoot(LOOT_TABLES[this.table], Math.random, emptyLootWeight(clock.now())),
-    );
+    this.container ??= new LootContainer(sortieLoot(LOOT_TABLES[this.table], clock.now()));
     return this.container;
   }
 

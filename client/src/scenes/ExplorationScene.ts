@@ -42,14 +42,16 @@ import type { Stack } from '../items/Inventory.ts';
 import { nextWindowStart } from '../locations/access.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
-import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
+import { isLootTableId, LOOT_TABLES } from '../loot/tables.ts';
 import { MERCHANTS, type MerchantId } from '../merchant/Merchant.ts';
 import type { MobConfig } from '../mobs/types.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
+import { sortieLoot } from '../omen/loot.ts';
+import { type OmenEffects, omenEffects, omenOf } from '../omen/omens.ts';
 import { PLAGUE, scaleMob, stageEffects } from '../plague/stage.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
-import { emptyLootWeight, NIGHT, nightFactor, nightScale } from '../time/dayNight.ts';
+import { NIGHT, nightFactor, nightScale } from '../time/dayNight.ts';
 import { floatText } from '../ui/floatText.ts';
 import { formatLongDuration } from '../ui/format.ts';
 import { foodInInventory, Hud, type HudMode, notEnoughEnergyText } from '../ui/Hud.ts';
@@ -86,6 +88,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private infectionRate = 0;
   /** Стадия чумы мира на момент входа (PRD §5.2): усиливает заражение и мобов всю вылазку. */
   protected plague = 0;
+  /** Знамение дня на момент входа (PRD §11): действует всю вылазку. */
+  private omen: OmenEffects = omenEffects('quiet');
   /** Безликий этой вылазки (PRD §5.4); дома — нет. */
   private faceless: FacelessDirector | null = null;
   private bonfires: BonfireView[] = [];
@@ -174,6 +178,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   create(): void {
     fadeIn(this);
     this.plague = session.plagueStage(clock.now());
+    this.omen = omenEffects(omenOf(clock.now()));
     this.world = createWorld(this, this.tilemapKey());
     this.rollVariant();
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
@@ -559,6 +564,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       const multiplier =
         session.foodBuff.infectionMultiplier(now) *
         stageEffects(this.plague).infection *
+        this.omen.infection *
         nightScale(NIGHT.infection, nightFactor(now));
       const crossed = infection.tick(Math.min(delta, 50), this.infectionRate, multiplier);
       if (crossed) this.hud.toast(crossed, 2500);
@@ -834,7 +840,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private onBossDefeated(boss: Boss): void {
     for (const wall of this.barrierWalls) wall.destroy();
     this.barrierWalls = [];
-    const stacks = rollLoot(LOOT_TABLES.boss_keeper);
+    const stacks = sortieLoot(LOOT_TABLES.boss_keeper, clock.now());
     // Осколок рецепта — один на игрока (лор, PRD §5.5).
     if (!session.journal.has('cure_shard_1')) stacks.push({ id: 'cure_shard_1', count: 1 });
     this.spawnPile(boss.x, boss.y, stacks, `Добыча: ${boss.cfg.name}`);
@@ -848,7 +854,12 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   /** Конфиг моба вылазки: стадия чумы и, если выпало, «избранный» (T-508). */
   private mobConfig(base: MobConfig, index: number): MobConfig {
-    const scaled = scaleMob(base, this.plague);
+    const staged = scaleMob(base, this.plague);
+    const scaled = {
+      ...staged,
+      hp: Math.round(staged.hp * this.omen.mobHp),
+      damage: Math.round(staged.damage * this.omen.mobDamage),
+    };
     return this.encounters.chosen === index ? chosenMob(scaled) : scaled;
   }
 
@@ -857,7 +868,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const info = locationInfo(this.mapKey());
     if (this.hudMode() !== 'sortie' || !info?.faceless) return null;
     const forced = DEBUG && new URLSearchParams(window.location.search).has('faceless');
-    const spawnAt = forced ? 12_000 : planFaceless(info.difficulty, this.plague);
+    const spawnAt = forced
+      ? 12_000
+      : planFaceless(info.difficulty, this.plague, Math.random, this.omen.faceless);
     const { walls, nav } = this.world;
     return new FacelessDirector(
       {
@@ -885,7 +898,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
         this.spawnPile(
           mob.x,
           mob.y,
-          rollLoot(LOOT_TABLES[mob.cfg.loot], Math.random, emptyLootWeight(clock.now())),
+          sortieLoot(LOOT_TABLES[mob.cfg.loot], clock.now()),
           `Добыча: ${mob.cfg.name}`,
         );
       },

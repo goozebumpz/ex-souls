@@ -29,9 +29,9 @@ export const FACELESS = {
  * Шанс за вылазку: база по сложности × (1 + стадия чумы). PRD: «умножается на стадию мира» —
  * на стадии 0 множитель 1, иначе Безликий не появлялся бы вовсе.
  */
-export function facelessChance(difficulty: number, stage: number): number {
+export function facelessChance(difficulty: number, stage: number, multiplier = 1): number {
   const base = FACELESS.chanceByDifficulty[difficulty] ?? 0;
-  return Math.min(1, base * (1 + Math.max(0, stage)));
+  return Math.min(1, base * (1 + Math.max(0, stage)) * multiplier);
 }
 
 /** Через сколько мс после входа он появится; null — не в эту вылазку. */
@@ -39,8 +39,9 @@ export function planFaceless(
   difficulty: number,
   stage: number,
   rng: () => number = Math.random,
+  multiplier = 1,
 ): number | null {
-  if (rng() >= facelessChance(difficulty, stage)) return null;
+  if (rng() >= facelessChance(difficulty, stage, multiplier)) return null;
   return FACELESS.earliestMs + rng() * (FACELESS.latestMs - FACELESS.earliestMs);
 }
 
