@@ -38,6 +38,7 @@ export const DEFAULT_BINDINGS: Bindings = {
     itemMove: ['KeyM'],
     itemDrop: ['KeyX'],
     upgrade: ['KeyU'],
+    journal: ['KeyJ'],
     confirm: ['Enter'],
     back: ['Escape'],
   },
@@ -67,6 +68,8 @@ export const DEFAULT_BINDINGS: Bindings = {
     itemMove: [5],
     itemDrop: [4],
     upgrade: [2],
+    // Нажатие левого стика — свободно.
+    journal: [10],
     confirm: [0],
     back: [1],
   },

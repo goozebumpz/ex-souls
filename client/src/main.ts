@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene.ts';
 import { ControlsScene } from './scenes/ControlsScene.ts';
 import { HomeScene } from './scenes/HomeScene.ts';
 import { InventoryScene } from './scenes/InventoryScene.ts';
+import { JournalScene } from './scenes/JournalScene.ts';
 import { LocationScene } from './scenes/LocationScene.ts';
 import { LocationSelectScene } from './scenes/LocationSelectScene.ts';
 import { LootScene } from './scenes/LootScene.ts';
@@ -44,6 +45,7 @@ const game = new Phaser.Game({
     LootScene,
     StorageScene,
     WorkbenchScene,
+    JournalScene,
     SeedScene,
     LocationSelectScene,
   ],

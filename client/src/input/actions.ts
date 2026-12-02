@@ -23,6 +23,7 @@ export const ACTIONS = [
   'itemMove',
   'itemDrop',
   'upgrade',
+  'journal',
   'confirm',
   'back',
 ] as const;
@@ -55,6 +56,7 @@ export const REMAPPABLE_ACTIONS: readonly Action[] = [
   'itemMove',
   'itemDrop',
   'upgrade',
+  'journal',
   'pause',
 ];
 
@@ -82,6 +84,7 @@ export const ACTION_NAMES: Record<Action, string> = {
   itemMove: 'Инвентарь: переложить',
   itemDrop: 'Инвентарь: выбросить',
   upgrade: 'Постройка: улучшить',
+  journal: 'Журнал',
   confirm: 'Подтвердить',
   back: 'Назад',
 };

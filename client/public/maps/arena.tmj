@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 5,
+ "nextobjectid": 6,
  "tilesets": [
   {
    "firstgid": 1,
@@ -1727,6 +1727,25 @@
        "value": "keeper"
       }
      ]
+    },
+    {
+     "height": 0,
+     "id": 5,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_keeper"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 280,
+     "y": 72
     }
    ]
   }

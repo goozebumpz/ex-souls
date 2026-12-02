@@ -228,6 +228,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Storage);
       this.scene.stop(SceneKey.Workbench);
       this.scene.stop(SceneKey.Seeds);
+      this.scene.stop(SceneKey.Journal);
       this.scene.stop(SceneKey.LocationSelect);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
@@ -255,6 +256,14 @@ export abstract class ExplorationScene extends Phaser.Scene {
         ? { name: boss.cfg.name, ratio: boss.health.ratio }
         : null,
     );
+    for (const id of session.collectNotes()) {
+      this.hud.toast(`В журнале: ${item(id).name}. ${input.label('journal')} — читать`, 3000);
+    }
+    if (!session.modalOpen && input.justPressed('journal')) {
+      input.consume('journal');
+      session.modalOpen = true;
+      this.scene.launch(SceneKey.Journal);
+    }
     if (!session.modalOpen && input.justPressed('inventory')) {
       input.consume('inventory');
       session.modalOpen = true;
@@ -607,9 +616,10 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const stores = [session.inventory, session.safe];
     for (const { pos, item: id } of this.world.pickups) {
       if (!isItemId(id)) throw new Error(`Unknown pickup item "${id}" on map "${this.mapKey()}"`);
-      // Записку и ключ, которые уже есть, не кладём снова (ключ после получения не пропадает).
-      const unique = item(id).kind === 'lore' || item(id).kind === 'key';
-      if (unique && countIn(stores, id) > 0) continue;
+      // Записку из журнала, памятную вещь и ключ, которые уже есть, не кладём снова.
+      const { kind } = item(id);
+      if (kind === 'note' && session.journal.has(id)) continue;
+      if ((kind === 'lore' || kind === 'key') && countIn(stores, id) > 0) continue;
       this.spawnPile(
         pos.x,
         pos.y,
@@ -708,8 +718,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.barrierWalls = [];
     const stacks = rollLoot(LOOT_TABLES.boss_keeper);
     // Осколок рецепта — один на игрока (лор, PRD §5.5).
-    if (countIn([session.inventory, session.safe], 'cure_shard_1') === 0)
-      stacks.push({ id: 'cure_shard_1', count: 1 });
+    if (!session.journal.has('cure_shard_1')) stacks.push({ id: 'cure_shard_1', count: 1 });
     this.spawnPile(boss.x, boss.y, stacks, `Добыча: ${boss.cfg.name}`);
     session.recordBossVictory(boss.cfg.id, clock.now());
     this.cameras.main.flash(400, 200, 220, 230);

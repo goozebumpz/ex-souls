@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 22,
+ "nextobjectid": 23,
  "layers": [
   {
    "id": 1,
@@ -1959,6 +1959,25 @@
      "width": 0,
      "x": 232,
      "y": 264
+    },
+    {
+     "height": 0,
+     "id": 22,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_forester"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 264,
+     "y": 168
     }
    ]
   }

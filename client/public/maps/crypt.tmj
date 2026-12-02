@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 26,
+ "nextobjectid": 28,
  "tilesets": [
   {
    "firstgid": 1,
@@ -3417,6 +3417,44 @@
        "value": "chest_crypt_rare"
       }
      ]
+    },
+    {
+     "height": 0,
+     "id": 26,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_priest"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 184,
+     "y": 56
+    },
+    {
+     "height": 0,
+     "id": 27,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_faceless"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 504,
+     "y": 184
     }
    ]
   }

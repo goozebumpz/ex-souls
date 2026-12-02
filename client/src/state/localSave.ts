@@ -38,6 +38,8 @@ export interface LocalSave {
   foodBuff?: FoodBuffSave | null;
   /** Прогресс мира: побеждённые боссы и моменты побед (откат стадии чумы, PRD §5.2). */
   progress?: ProgressSave;
+  /** Найденные записки (журнал, PRD §11). */
+  journal?: string[];
 }
 
 export interface ProgressSave {
@@ -74,6 +76,9 @@ export function loadLocalSave(): LocalSave | null {
       garden: typeof data.garden === 'object' && data.garden !== null ? data.garden : undefined,
       foodBuff: data.foodBuff ?? null,
       progress: validProgress(data.progress),
+      journal: Array.isArray(data.journal)
+        ? data.journal.filter((id): id is string => typeof id === 'string')
+        : [],
     };
   } catch {
     return null;

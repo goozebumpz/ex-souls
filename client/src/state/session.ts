@@ -5,6 +5,7 @@ import { type BuildingKind, Buildings, SAFE_SLOTS_BY_LEVEL } from '../home/build
 import { Garden } from '../home/Garden.ts';
 import { HomeState } from '../home/HomeState.ts';
 import { Infection } from '../infection/Infection.ts';
+import { type ItemId, item } from '../items/catalog.ts';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory, type Stack } from '../items/Inventory.ts';
 import { QuickSlots } from '../items/QuickSlots.ts';
@@ -46,6 +47,30 @@ export class GameSession {
   modalOpen = false;
   /** Останки с вещами после смерти (PRD §4). Один на игрока; сохранение на сервер — T-603. */
   corpse: CorpseState | null = null;
+  /** Журнал: найденные записки (PRD §11). */
+  readonly journal = new Set<string>(this.loaded?.journal ?? []);
+
+  /**
+   * Записки из инвентаря (и сейфа) уходят в журнал: слот не занимают, при смерти не теряются.
+   * Возвращает новые (уже прочитанные просто исчезают).
+   */
+  collectNotes(): ItemId[] {
+    const found: ItemId[] = [];
+    // Сейф — для старых сохранений, где записки лежали как предметы.
+    for (const store of [this.inventory, this.safe]) {
+      store.slots.forEach((stack, i) => {
+        if (!stack || item(stack.id).kind !== 'note') return;
+        if (!this.journal.has(stack.id)) {
+          this.journal.add(stack.id);
+          found.push(stack.id);
+        }
+        store.slots[i] = null;
+      });
+    }
+    if (found.length > 0) this.persist();
+    return found;
+  }
+
   /** Побеждённые боссы (открывают алтарь и т. п.). */
   readonly bossesDefeated = new Set<string>(this.loaded?.progress?.bosses ?? []);
   /** Моменты побед над боссами: каждая откатывает стадию чумы на период (PRD §5.2). */
@@ -110,6 +135,7 @@ export class GameSession {
       garden: this.garden.toSave(),
       foodBuff: this.foodBuff.toSave(now),
       progress: { bosses: [...this.bossesDefeated], victories: this.plagueVictories },
+      journal: [...this.journal],
       player: {
         inventory: copySlots(this.inventory),
         weapon: this.equipment.weapon,

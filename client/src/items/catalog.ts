@@ -33,6 +33,8 @@ export type ItemDef =
   | (ItemBase & { kind: 'lore' })
   /** Предмет-ключ: открывает локацию (PRD §9.2). */
   | (ItemBase & { kind: 'key' })
+  /** Записка: при подборе уходит в журнал (lore/notes.ts), слот не занимает. */
+  | (ItemBase & { kind: 'note' })
   /** Талисман воскрешения (PRD §4): тратится при смерти в вылазке, см. death/revival.ts. */
   | (ItemBase & { kind: 'talisman' })
   /** Руна: надевается в слот рун и даёт заклинание (PRD §8). */
@@ -236,7 +238,7 @@ export const ITEMS = {
     glyph: 'Кл',
   },
   note_curfew: {
-    kind: 'lore',
+    kind: 'note',
     name: 'Объявление старосты',
     description:
       'После заката не выходить. Огонь в домах не гасить. Если постучат — не открывать, даже если голос знакомый. Особенно если знакомый.',
@@ -245,7 +247,7 @@ export const ITEMS = {
     glyph: 'Зп',
   },
   note_elder: {
-    kind: 'lore',
+    kind: 'note',
     name: 'Жалоба старосты',
     description:
       'Орден забрал из колодца последний огонь «для общего блага». Обещали вернуть к зиме. Зима пришла, а они — нет. Дети спят в шапках.',
@@ -254,7 +256,7 @@ export const ITEMS = {
     glyph: 'Зп',
   },
   note_rhyme: {
-    kind: 'lore',
+    kind: 'note',
     name: 'Детская считалочка',
     description:
       'Тихий гость идёт к теплу, нет лица, а шаг всё ближе. Кто погасит свет в углу — тот его уже не увидит. Почерк неровный, детский.',
@@ -263,7 +265,7 @@ export const ITEMS = {
     glyph: 'Зп',
   },
   note_crypt_entrance: {
-    kind: 'lore',
+    kind: 'note',
     name: 'Запись у входа в склеп',
     description:
       'Нацарапано на камне у самого порога: «Печать держит, пока горит зола. Зола гаснет. Кто прочтёт — не задерживайся». Ниже — ещё одна строка, стёртая ладонью.',
@@ -291,13 +293,69 @@ export const ITEMS = {
     glyph: 'ЭХ',
   },
   cure_shard_1: {
-    kind: 'lore',
+    kind: 'note',
     name: 'Рецепт Лекарства (осколок 1)',
     description:
       'Обрывок страницы: «…чистая соль, зола из живого огня и вода, которую не черпали…». Остальное сгорело. Хранитель берёг это до конца.',
     stack: 1,
     color: 0xe0d8b0,
     glyph: 'Рц',
+  },
+  note_forester: {
+    kind: 'note',
+    name: 'Дневник лесника',
+    description: 'Мой почерк, только моложе. Страницы пахнут дымом сторожки.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_order_letter: {
+    kind: 'note',
+    name: 'Письмо Ордену',
+    description: 'Сургуч сломан, письмо вернули. На полях — чужая рука.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_keeper: {
+    kind: 'note',
+    name: 'Записка Хранителя',
+    description: 'Сложена вчетверо и придавлена камнем у колодца. Бумага влажная.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_antidote: {
+    kind: 'note',
+    name: 'Рецепт противоядия (часть 1)',
+    description: 'Половина листа из лекарской книги. Вторая половина где-то ещё.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_priest: {
+    kind: 'note',
+    name: 'Страницы журнала жреца',
+    description: 'Вырваны аккуратно, будто кто-то хотел, чтобы их нашли.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_faceless: {
+    kind: 'note',
+    name: 'Наблюдения о Безликом',
+    description: 'Записи углём на обрывке мешковины. Последняя строка не дописана.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_bren: {
+    kind: 'note',
+    name: 'Письмо Брена',
+    description: 'Короткое письмо без конверта. Подписано одной буквой.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
   },
   rune_purify: RUNE_PURIFY,
   rune_purify_2: rankedRune(RUNE_PURIFY, 2),
