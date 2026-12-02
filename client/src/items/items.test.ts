@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STACK } from './catalog.ts';
+import { ITEMS, MAX_STACK } from './catalog.ts';
 import { Equipment } from './Equipment.ts';
 import { Inventory } from './Inventory.ts';
 import { QuickSlots } from './QuickSlots.ts';
@@ -107,5 +107,13 @@ describe('QuickSlots', () => {
     q.cycle();
     q.cycle();
     expect(q.selected).toBe(0);
+  });
+});
+
+describe('Описания предметов', () => {
+  it('влезают в окно описания инвентаря (~3 строки)', () => {
+    for (const [id, def] of Object.entries(ITEMS)) {
+      expect(def.description.length, id).toBeLessThanOrEqual(180);
+    }
   });
 });

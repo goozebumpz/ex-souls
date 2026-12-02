@@ -235,6 +235,33 @@ export const ITEMS = {
     color: 0xc0a050,
     glyph: 'Кл',
   },
+  note_curfew: {
+    kind: 'lore',
+    name: 'Объявление старосты',
+    description:
+      'После заката не выходить. Огонь в домах не гасить. Если постучат — не открывать, даже если голос знакомый. Особенно если знакомый.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_elder: {
+    kind: 'lore',
+    name: 'Жалоба старосты',
+    description:
+      'Орден забрал из колодца последний огонь «для общего блага». Обещали вернуть к зиме. Зима пришла, а они — нет. Дети спят в шапках.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
+  note_rhyme: {
+    kind: 'lore',
+    name: 'Детская считалочка',
+    description:
+      'Тихий гость идёт к теплу, нет лица, а шаг всё ближе. Кто погасит свет в углу — тот его уже не увидит. Почерк неровный, детский.',
+    stack: 1,
+    color: 0xd8cfb0,
+    glyph: 'Зп',
+  },
   rune_purify: RUNE_PURIFY,
   rune_purify_2: rankedRune(RUNE_PURIFY, 2),
   rune_purify_3: rankedRune(RUNE_PURIFY, 3),

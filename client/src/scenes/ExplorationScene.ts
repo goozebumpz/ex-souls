@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Hittable } from '../combat/Hittable.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
+import { countIn } from '../crafting/craft.ts';
 import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.ts';
 import { dropInventoryOnDeath, type LocationSnapshot } from '../death/corpse.ts';
 import { canRevive, REVIVE_GRACE_MS, REVIVE_HP_RATIO, revivalLimit } from '../death/revival.ts';
@@ -26,7 +27,7 @@ import { isResourceKind } from '../home/config.ts';
 import type { CropKind } from '../home/crops.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
-import { isItemId } from '../items/catalog.ts';
+import { isItemId, item } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
 import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
@@ -165,6 +166,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.plots = this.spawnPlots();
     this.bonfires = this.spawnBonfires();
     this.restoreGround();
+    this.spawnPickups();
     this.actionables = [
       ...this.nodes,
       ...safes,
@@ -562,6 +564,25 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.chestIndex.push(i);
       return [chest];
     });
+  }
+
+  /**
+   * Предметы карты (записки лора). Записку, которая уже есть у игрока (инвентарь или сейф), не
+   * кладём снова; журнал прочитанного — T-506. В забеге за вещами — только то, что лежало при смерти.
+   */
+  private spawnPickups(): void {
+    if (this.runSnapshot()) return;
+    const stores = [session.inventory, session.safe];
+    for (const { pos, item: id } of this.world.pickups) {
+      if (!isItemId(id)) throw new Error(`Unknown pickup item "${id}" on map "${this.mapKey()}"`);
+      if (item(id).kind === 'lore' && countIn(stores, id) > 0) continue;
+      this.spawnPile(
+        pos.x,
+        pos.y,
+        [{ id, count: 1 }],
+        item(id).kind === 'lore' ? 'Записка' : 'Находка',
+      );
+    }
   }
 
   /** Забег за вещами: лут на земле и догоревшие костры — как при смерти. */

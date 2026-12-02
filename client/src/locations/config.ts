@@ -44,7 +44,7 @@ export const LOCATIONS = {
     difficulty: 1,
     energyCost: 15,
     risk: 0.1,
-    reward: 'базовый лут, железо, трава',
+    reward: 'базовый лут, железо, трава, записки о деревне',
     infectionMinutesToFull: 12,
     unlock: { kind: 'always' },
     playable: true,

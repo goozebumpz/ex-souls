@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 23,
+ "nextobjectid": 26,
  "layers": [
   {
    "id": 1,
@@ -4500,6 +4500,63 @@
      "width": 0,
      "x": 648,
      "y": 408
+    },
+    {
+     "height": 0,
+     "id": 23,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_curfew"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 88,
+     "y": 248
+    },
+    {
+     "height": 0,
+     "id": 24,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_elder"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 296,
+     "y": 392
+    },
+    {
+     "height": 0,
+     "id": 25,
+     "name": "pickup",
+     "point": true,
+     "properties": [
+      {
+       "name": "item",
+       "type": "string",
+       "value": "note_rhyme"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 520,
+     "y": 232
     }
    ]
   }

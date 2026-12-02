@@ -30,6 +30,13 @@ export interface ChestSpawn {
   tags: VariantTags;
 }
 
+/** Предмет, лежащий на карте в определённом месте (записки и т. п.). */
+export interface PickupSpawn {
+  pos: Phaser.Math.Vector2;
+  /** Предмет из свойства `item`. */
+  item: string;
+}
+
 export interface NodeSpawn {
   pos: Phaser.Math.Vector2;
   /** Вид ресурса из свойства `resource` (wood/stone/iron). */
@@ -63,6 +70,8 @@ export interface World {
   gardens: Phaser.Math.Vector2[];
   /** Грядки в порядке открытия уровнями постройки. */
   plots: Phaser.Math.Vector2[];
+  /** Предметы на карте: записки лора (PRD §11). */
+  pickups: PickupSpawn[];
   /** Костры с чистым огнём (в локациях). */
   bonfires: Phaser.Math.Vector2[];
   /** Сетка проходимости для поиска пути мобов. */
@@ -128,6 +137,12 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     gardens: points('garden'),
     plots: points('plot'),
     bonfires: points('bonfire'),
+    pickups: objects
+      .filter((o) => o.name === 'pickup')
+      .map((o) => ({
+        pos: new Phaser.Math.Vector2(o.x, o.y),
+        item: String(readProperty(o, 'item') ?? ''),
+      })),
     stations: objects
       .filter((o) => o.name === 'station')
       .map((o) => ({
