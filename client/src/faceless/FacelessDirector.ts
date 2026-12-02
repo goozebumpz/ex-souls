@@ -23,6 +23,8 @@ export interface FacelessHost {
   toast(text: string, ms?: number): void;
   /** Игрок у чистого огня (костёр): Безликий теряет его (PRD §5.4). */
   sheltered(p: Vector): boolean;
+  /** Появился (телеметрия, T-606). */
+  onSpawned?: () => void;
   /** Отладка: появляться и днём. */
   ignoreNight?: boolean;
 }
@@ -98,6 +100,7 @@ export class FacelessDirector {
     this.follower = new PathFollower(nav, SIZE / 2);
     this.phase = { kind: 'hunting', sprite, unseenMs: 0, pauseMs: 0 };
     this.host.toast('Безликий здесь. Его не убить — беги.', 3000);
+    this.host.onSpawned?.();
   }
 
   private hunt(phase: Extract<Phase, { kind: 'hunting' }>, dtMs: number): void {

@@ -7,10 +7,12 @@ import {
   sortieParams,
   spendEnergyInSave,
 } from '@ex-souls/shared/sortie/rules.ts';
+import type { SortieSummary } from '@ex-souls/shared/telemetry/events.ts';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely, Transaction } from 'kysely';
 import { requireAccount } from '../auth.ts';
 import type { Database } from '../db/schema.ts';
+import { logEvent } from '../telemetry.ts';
 
 interface StartBody {
   locationId: string;
@@ -21,6 +23,8 @@ interface StartBody {
 interface EndBody {
   sortieId: string;
   outcome: 'exit' | 'death';
+  /** Итог вылазки для телеметрии (T-606). */
+  summary?: SortieSummary;
 }
 
 type Db = Kysely<Database> | Transaction<Database>;
@@ -114,6 +118,13 @@ export function sortieRoutes(db: Kysely<Database>, now: () => number, allowDebug
               params_json: JSON.stringify({ ...params, corpseRun: decision.corpseRun }),
             })
             .execute();
+          await logEvent(
+            trx,
+            accountId,
+            'sortie_start',
+            { sortieId, locationId, corpseRun: decision.corpseRun, cost: decision.cost, ...params },
+            t,
+          );
           return {
             status: 200,
             body: {
@@ -140,6 +151,30 @@ export function sortieRoutes(db: Kysely<Database>, now: () => number, allowDebug
             properties: {
               sortieId: { type: 'string', minLength: 1, maxLength: 64 },
               outcome: { type: 'string', enum: ['exit', 'death'] },
+              summary: {
+                type: 'object',
+                properties: {
+                  items: {
+                    type: 'array',
+                    maxItems: 60,
+                    items: {
+                      type: 'object',
+                      required: ['id', 'count'],
+                      properties: {
+                        id: { type: 'string', maxLength: 64 },
+                        count: { type: 'integer', minimum: 1, maximum: 9999 },
+                      },
+                    },
+                  },
+                  coins: { type: 'integer', minimum: 0, maximum: 1000000 },
+                  infection: { type: 'number', minimum: 0, maximum: 100 },
+                  deathAt: {
+                    type: 'object',
+                    required: ['x', 'y'],
+                    properties: { x: { type: 'number' }, y: { type: 'number' } },
+                  },
+                },
+              },
             },
           },
         },
@@ -151,7 +186,7 @@ export function sortieRoutes(db: Kysely<Database>, now: () => number, allowDebug
         const { sortieId, outcome } = req.body;
         const row = await db
           .selectFrom('sorties')
-          .select(['ended_at'])
+          .select(['ended_at', 'location_id', 'started_at'])
           .where('id', '=', sortieId)
           .where('account_id', '=', accountId)
           .executeTakeFirst();
@@ -166,6 +201,19 @@ export function sortieRoutes(db: Kysely<Database>, now: () => number, allowDebug
           .set({ ended_at: t, outcome })
           .where('id', '=', sortieId)
           .execute();
+        await logEvent(
+          db,
+          accountId,
+          'sortie_end',
+          {
+            sortieId,
+            locationId: row.location_id,
+            outcome,
+            durationMs: t - row.started_at,
+            ...req.body.summary,
+          },
+          t,
+        );
         return { closed: true };
       },
     );
@@ -191,6 +239,13 @@ export function sortieRoutes(db: Kysely<Database>, now: () => number, allowDebug
           .set({ ended_at: t, outcome: 'abandoned' })
           .where('id', '=', open.id)
           .execute();
+        await logEvent(
+          trx,
+          accountId,
+          'sortie_end',
+          { sortieId: open.id, locationId: open.location_id, outcome: 'abandoned' },
+          t,
+        );
         return { abandoned: { locationId: open.location_id }, revision };
       });
     });

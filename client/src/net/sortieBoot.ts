@@ -1,3 +1,4 @@
+import type { SortieSummary } from '@ex-souls/shared/telemetry/events.ts';
 import { api } from './api.ts';
 
 /**
@@ -10,6 +11,8 @@ const PENDING_KEY = 'ex-souls.pendingEnd';
 export interface PendingEnd {
   sortieId: string;
   outcome: 'exit' | 'death';
+  /** Итог вылазки для телеметрии (T-606). */
+  summary?: SortieSummary;
 }
 
 export function savePendingEnd(end: PendingEnd | null): void {
@@ -26,7 +29,7 @@ function loadPendingEnd(): PendingEnd | null {
     const raw = window.localStorage.getItem(PENDING_KEY);
     const v = raw ? (JSON.parse(raw) as Partial<PendingEnd>) : null;
     return v && typeof v.sortieId === 'string' && (v.outcome === 'exit' || v.outcome === 'death')
-      ? { sortieId: v.sortieId, outcome: v.outcome }
+      ? { sortieId: v.sortieId, outcome: v.outcome, summary: v.summary }
       : null;
   } catch {
     return null;

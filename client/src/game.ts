@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from './config.ts';
 import { input } from './input/index.ts';
 import { flushSaveOnExit, resetCloudSave } from './net/cloud.ts';
+import { flushTelemetry } from './net/telemetry.ts';
 import { BootScene } from './scenes/BootScene.ts';
 import { ControlsScene } from './scenes/ControlsScene.ts';
 import { HomeScene } from './scenes/HomeScene.ts';
@@ -66,6 +67,7 @@ if (surface) input.attach(surface);
 const saveNow = () => {
   session.persist();
   flushSaveOnExit();
+  flushTelemetry(true);
 };
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => {

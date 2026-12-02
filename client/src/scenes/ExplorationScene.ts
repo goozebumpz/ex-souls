@@ -22,6 +22,7 @@ import type { MobConfig } from '@ex-souls/shared/mobs/types.ts';
 import { isMobType, MOB_TYPES } from '@ex-souls/shared/mobs/types.ts';
 import { type OmenEffects, omenEffects, omenOf } from '@ex-souls/shared/omen/omens.ts';
 import { PLAGUE, scaleMob, stageEffects } from '@ex-souls/shared/plague/stage.ts';
+import type { SortieSummary } from '@ex-souls/shared/telemetry/events.ts';
 import { NIGHT, nightFactor, nightScale } from '@ex-souls/shared/time/dayNight.ts';
 import Phaser from 'phaser';
 import { Boss } from '../boss/Boss.ts';
@@ -55,6 +56,7 @@ import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { MERCHANTS, type MerchantId } from '../merchant/Merchant.ts';
 import { endSortie, type Sortie, startSortie } from '../net/sortie.ts';
+import { track } from '../net/telemetry.ts';
 import { sortieLoot } from '../omen/loot.ts';
 import { session } from '../state/session.ts';
 import { clock, OFFLINE } from '../time/clock.ts';
@@ -129,6 +131,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private paidRevives = 0;
   /** Запрос старта вылазки в пути — второй не шлём. */
   private entering = false;
+  /** Монеты на входе — сколько заработано за вылазку (телеметрия, T-606). */
+  private coinsAtStart = 0;
   /** Эта смерть заменила непобранные останки. */
   private lostOldCorpse = false;
   private prompt!: Phaser.GameObjects.Text;
@@ -249,6 +253,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.spawnCorpse();
     this.dying = false;
     this.revivalsUsed = 0;
+    this.coinsAtStart = session.coins;
     this.paidRevives = 0;
     const obstacles = [
       ...dummies,
@@ -406,6 +411,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
         this.scene.resume();
         session.coins -= price;
         this.paidRevives++;
+        // Монеты ушли на воскрешение — в итоге вылазки не «потеряны».
+        this.coinsAtStart -= price;
+        track('revive_coins', { locationId: this.mapKey(), price, paid: this.paidRevives });
         session.modalOpen = false;
         this.dying = false;
         this.player.combat.revive(REVIVE_HP_RATIO, REVIVE_GRACE_MS);
@@ -422,6 +430,15 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return true;
   }
 
+  /** Итог вылазки для телеметрии: предметы, заработанные монеты, заражение. */
+  private sortieSummary(items: Stack[]): SortieSummary {
+    return {
+      items: items.map((s) => ({ id: s.id, count: s.count })),
+      coins: Math.max(0, session.coins - this.coinsAtStart),
+      infection: Math.round(session.infection.current),
+    };
+  }
+
   /** Обычная смерть: труп, экран смерти, возрождение дома. */
   private finishDeath(): void {
     this.dying = true;
@@ -430,8 +447,6 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.scene.stop(SceneKey.Loot);
     // Дом — безопасное место: там вещи не теряются.
     const inSortie = this.hudMode() === 'sortie';
-    const sortie = this.currentSortie();
-    if (sortie) endSortie(sortie.id, 'death');
     if (inSortie) {
       const previous = session.corpse;
       session.corpse = dropInventoryOnDeath(
@@ -449,6 +464,13 @@ export abstract class ExplorationScene extends Phaser.Scene {
       // Правило второй смерти: прежние останки (если были) теряются.
       this.lostOldCorpse = previous !== null;
     }
+    const sortie = this.currentSortie();
+    if (sortie) {
+      endSortie(sortie.id, 'death', {
+        ...this.sortieSummary(session.corpse?.stacks ?? []),
+        deathAt: { x: Math.round(this.player.x), y: Math.round(this.player.y) },
+      });
+    }
     this.showDeathScreen(inSortie);
   }
 
@@ -461,6 +483,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     session.inventory.remove('revival_talisman', 1);
     this.revivalsUsed++;
     this.player.combat.revive(REVIVE_HP_RATIO, REVIVE_GRACE_MS);
+    track('revive_talisman', { locationId: this.mapKey(), used: this.revivalsUsed });
     const { x, y } = this.player;
     const ring = this.add.circle(x, y, 8).setStrokeStyle(2, REVIVE_COLOR).setDepth(20);
     this.tweens.add({
@@ -539,6 +562,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.interactables.push(
       new Corpse(this, placed, () => {
         session.corpse = null;
+        track('corpse_recovered', { locationId: this.mapKey() });
         this.hud.toast('Вещи возвращены', 2000);
       }),
     );
@@ -867,6 +891,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (!session.journal.has('cure_shard_1')) stacks.push({ id: 'cure_shard_1', count: 1 });
     this.spawnPile(boss.x, boss.y, stacks, `Добыча: ${boss.cfg.name}`);
     session.recordBossVictory(boss.cfg.id, clock.now());
+    track('boss_defeated', { bossId: boss.cfg.id, locationId: this.mapKey() });
     this.cameras.main.flash(400, 200, 220, 230);
     this.hud.toast(
       `${boss.cfg.name} пал. Тлен отступил: стадия чумы ниже на ${formatLongDuration(PLAGUE.stageEveryMs)}.`,
@@ -903,6 +928,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
         canSee: (a, b) => hasLineOfSight(walls, a, b),
         toast: (text, ms) => this.hud.toast(text, ms),
         sheltered: (p) => this.bonfires.some((b) => b.shelters(p)),
+        onSpawned: () => track('faceless_spawned', { locationId: this.mapKey() }),
         ignoreNight: forced,
       },
       spawnAt,
@@ -946,7 +972,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     if (exit.target === 'home') {
       // Обратная дорога уже оплачена входом (PRD §3).
       const sortie = this.currentSortie();
-      if (sortie) endSortie(sortie.id, 'exit');
+      if (sortie) endSortie(sortie.id, 'exit', this.sortieSummary(stacksOf(session.inventory)));
       fadeToScene(this, SceneKey.Home);
       return;
     }
@@ -1026,4 +1052,9 @@ export abstract class ExplorationScene extends Phaser.Scene {
       text.setText(place ? `Дорога · выбор локации\nостанки: ${place}` : 'Дорога · выбор локации');
     }
   }
+}
+
+/** Непустые слоты хранилища. */
+function stacksOf(store: { slots: (Stack | null)[] }): Stack[] {
+  return store.slots.filter((s): s is Stack => s !== null);
 }

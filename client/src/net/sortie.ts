@@ -1,5 +1,6 @@
 import type { EnergySave } from '@ex-souls/shared/energy/Energy.ts';
 import type { SortieParams } from '@ex-souls/shared/sortie/rules.ts';
+import type { SortieSummary } from '@ex-souls/shared/telemetry/events.ts';
 import { session } from '../state/session.ts';
 import { api } from './api.ts';
 import { holdCloud, releaseCloud } from './cloud.ts';
@@ -69,8 +70,12 @@ export async function startSortie(locationId: string, force: boolean): Promise<S
 }
 
 /** Конец вылазки (выход или смерть): запомнить до отправки — см. sortieBoot.ts. */
-export function endSortie(sortieId: string, outcome: 'exit' | 'death'): void {
-  const end = { sortieId, outcome };
+export function endSortie(
+  sortieId: string,
+  outcome: 'exit' | 'death',
+  summary?: SortieSummary,
+): void {
+  const end = { sortieId, outcome, summary };
   savePendingEnd(end);
   void sendEnd(end);
 }
