@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "EX_SOULS_DEV=1 tsx watch src/main.ts",
     "start": "tsx src/main.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "game-config": "tsx src/cli/config.ts"
   },
   "dependencies": {
     "@ex-souls/shared": "workspace:*",

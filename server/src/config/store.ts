@@ -48,6 +48,46 @@ export async function publishConfig(
   });
 }
 
+export interface ConfigVersionInfo {
+  version: number;
+  comment: string;
+  createdAt: number;
+  active: boolean;
+}
+
+/** Все версии — для отката (T-607) и истории в админке (T-706). */
+export async function listConfigs(db: Kysely<Database>): Promise<ConfigVersionInfo[]> {
+  const rows = await db
+    .selectFrom('configs')
+    .select(['version', 'comment', 'created_at', 'active'])
+    .orderBy('version')
+    .execute();
+  return rows.map((r) => ({
+    version: r.version,
+    comment: r.comment,
+    createdAt: r.created_at,
+    active: r.active === 1,
+  }));
+}
+
+/**
+ * Откат (или возврат вперёд): сделать активной существующую версию. Новая версия не создаётся —
+ * история остаётся как была. false — такой версии нет.
+ */
+export async function activateConfig(db: Kysely<Database>, version: number): Promise<boolean> {
+  return db.transaction().execute(async (trx) => {
+    const exists = await trx
+      .selectFrom('configs')
+      .select('id')
+      .where('version', '=', version)
+      .executeTakeFirst();
+    if (!exists) return false;
+    await trx.updateTable('configs').set({ active: 0 }).where('active', '=', 1).execute();
+    await trx.updateTable('configs').set({ active: 1 }).where('version', '=', version).execute();
+    return true;
+  });
+}
+
 /** Первый запуск: конфиг по умолчанию из кода — версия 1. */
 export async function ensureDefaultConfig(
   db: Kysely<Database>,

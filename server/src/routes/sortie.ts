@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { migrateSave } from '@ex-souls/shared/save/migrations.ts';
 import {
   abandonSortie,
   decideStart,
@@ -35,7 +36,10 @@ async function loadProfile(db: Db, accountId: number) {
     .select(['save_json', 'revision'])
     .where('account_id', '=', accountId)
     .executeTakeFirst();
-  return row ? { save: JSON.parse(row.save_json) as unknown, revision: row.revision } : null;
+  if (!row) return null;
+  // Правила вылазки читают сейв текущего формата (T-607); непонятный — как будто сейва нет.
+  const migrated = migrateSave(JSON.parse(row.save_json) as unknown);
+  return migrated.ok ? { save: migrated.save as unknown, revision: row.revision } : null;
 }
 
 async function writeProfile(

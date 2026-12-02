@@ -35,7 +35,14 @@ async function boot(): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
     showStatus('Загрузка сохранения…');
-    while (!(await bootCloudSave())) {
+    for (;;) {
+      const result = await bootCloudSave();
+      if (result === 'ok') break;
+      if (result === 'outdated') {
+        // Новый сейв на старом клиенте не грузим: игра с нуля затёрла бы прогресс.
+        showStatus('Сохранение сделано более новой версией игры. Обновите страницу.');
+        return;
+      }
       showStatus('Не удалось загрузить сохранение. Пробуем снова…');
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }

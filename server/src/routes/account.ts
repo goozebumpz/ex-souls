@@ -1,3 +1,4 @@
+import { migrateSave, SAVE_VERSION } from '@ex-souls/shared/save/migrations.ts';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { hashToken, newToken, requireAccount } from '../auth.ts';
@@ -37,11 +38,13 @@ export function accountRoutes(db: Kysely<Database>, now: () => number) {
         .where('account_id', '=', accountId)
         .executeTakeFirst();
       if (!row) return { save: null, revision: 0 };
-      return {
-        save: JSON.parse(row.save_json) as unknown,
-        revision: row.revision,
-        formatVersion: row.format_version,
-      };
+      // Старый формат — приводим к текущему (T-607); новее, чем знает сервер, — отдаём как есть:
+      // клиент сам увидит, что его версия устарела.
+      const stored = JSON.parse(row.save_json) as unknown;
+      const migrated = migrateSave(stored);
+      return migrated.ok
+        ? { save: migrated.save, revision: row.revision, formatVersion: SAVE_VERSION }
+        : { save: stored, revision: row.revision, formatVersion: row.format_version };
     });
 
     api.put<{ Body: PutSaveBody }>(
@@ -68,6 +71,11 @@ export function accountRoutes(db: Kysely<Database>, now: () => number) {
         if (accountId === null) return reply;
         const { save, revision } = req.body;
         const formatVersion = Number(save.version);
+        // Сейв будущего формата сервер не поймёт — не принимаем (сначала обновить сервер).
+        if (formatVersion > SAVE_VERSION) {
+          reply.code(400);
+          return { error: 'unsupported_version', serverVersion: SAVE_VERSION };
+        }
         const json = JSON.stringify(save);
         // Ревизия проверяется и меняется одним запросом: гонка двух записей невозможна.
         const result = await db.transaction().execute(async (trx) => {

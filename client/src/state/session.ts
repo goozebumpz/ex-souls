@@ -5,6 +5,7 @@ import { HomeState } from '@ex-souls/shared/home/HomeState.ts';
 import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
 import { Inventory, type Stack } from '@ex-souls/shared/items/Inventory.ts';
 import { activeRollbacks, plagueStage } from '@ex-souls/shared/plague/stage.ts';
+import { SAVE_VERSION } from '@ex-souls/shared/save/migrations.ts';
 import { type BuildingKind, Buildings, SAFE_SLOTS_BY_LEVEL } from '../home/buildings.ts';
 import { Garden } from '../home/Garden.ts';
 import { Infection } from '../infection/Infection.ts';
@@ -154,7 +155,7 @@ export class GameSession {
   persist(): void {
     const now = clock.now();
     const save: LocalSave = {
-      version: 1,
+      version: SAVE_VERSION,
       energy: this.energy.toSave(now),
       home: this.home.toSave(now),
       safe: copySlots(this.safe),

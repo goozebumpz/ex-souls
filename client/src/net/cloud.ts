@@ -1,4 +1,5 @@
 import { locationInfo } from '@ex-souls/shared/locations/config.ts';
+import { migrateSave, SAVE_VERSION } from '@ex-souls/shared/save/migrations.ts';
 import { readRawSave, writeRawSave } from '../state/localSave.ts';
 import { api, getToken, setToken } from './api.ts';
 import { CloudSave, type CloudTransport, type PutResult } from './CloudSave.ts';
@@ -45,9 +46,10 @@ async function fetchSave(): Promise<ServerSave | 'unauthorized'> {
 /**
  * Старт (T-603, docs/server-plan.md §4): токен → сейв с сервера в локальный кеш (дальше сессия
  * читает его как раньше). На сервере пусто, а локальный сейв есть — один раз переносим его.
- * false — сервер недоступен (вызывающий повторит).
+ * `retry` — сервер недоступен (вызывающий повторит); `outdated` — сейв сделан более новой
+ * версией игры: грузить нельзя (затёрли бы прогресс), нужно обновить страницу.
  */
-export async function bootCloudSave(): Promise<boolean> {
+export async function bootCloudSave(): Promise<'ok' | 'retry' | 'outdated'> {
   try {
     if (!getToken()) await newGuest();
     // Брошенная вылазка — смерть: сервер меняет сейв до того, как мы его заберём (T-605).
@@ -57,23 +59,27 @@ export async function bootCloudSave(): Promise<boolean> {
     if (server === 'unauthorized') {
       await newGuest();
       server = await fetchSave();
-      if (server === 'unauthorized') return false;
+      if (server === 'unauthorized') return 'retry';
     }
     let revision = server.revision;
+    if (server.save !== null && !migrateSave(server.save).ok) {
+      const v = (server.save as { version?: unknown } | null)?.version;
+      if (typeof v === 'number' && v > SAVE_VERSION) return 'outdated';
+    }
     if (server.save !== null) {
       writeRawSave(server.save);
     } else {
       const local = readRawSave();
       if (local !== null) {
         const imported = await transport.put(local, revision, false);
-        if (imported.kind !== 'ok') return false;
+        if (imported.kind !== 'ok') return 'retry';
         revision = imported.revision;
       }
     }
     cloud = new CloudSave(transport, revision, { onConflict: showConflictBanner });
-    return true;
+    return 'ok';
   } catch {
-    return false;
+    return 'retry';
   }
 }
 

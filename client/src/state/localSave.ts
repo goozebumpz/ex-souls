@@ -17,6 +17,7 @@ import {
 export type { ProgressSave };
 export { validCorpse };
 
+import { migrateSave, SAVE_VERSION } from '@ex-souls/shared/save/migrations.ts';
 import type { GardenSave } from '../home/Garden.ts';
 import type { MerchantSave } from '../merchant/Merchant.ts';
 
@@ -37,7 +38,7 @@ export interface PlayerSave {
  * Хранилище может быть недоступно или содержать мусор — тогда битые части игнорируются.
  */
 export interface LocalSave {
-  version: 1;
+  version: number;
   energy?: EnergySave;
   home?: HomeSave;
   /** Слоты сейфа (null — пустой). */
@@ -66,8 +67,10 @@ export function loadLocalSave(): LocalSave | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
-    const data = JSON.parse(raw) as Partial<LocalSave>;
-    if (data.version !== 1) return null;
+    // Старый формат — миграции (T-607); новее, чем знает клиент, — не грузим (см. net/cloud.ts).
+    const migrated = migrateSave(JSON.parse(raw) as unknown);
+    if (!migrated.ok) return null;
+    const data = migrated.save as Partial<LocalSave>;
     const home = data.home;
     const validHome =
       home &&
@@ -76,7 +79,7 @@ export function loadLocalSave(): LocalSave | null {
       typeof home.respawnAt === 'object' &&
       home.respawnAt !== null;
     return {
-      version: 1,
+      version: SAVE_VERSION,
       energy: validEnergy(data.energy),
       home: validHome ? home : undefined,
       safe: Array.isArray(data.safe) ? validSlots(data.safe) : undefined,

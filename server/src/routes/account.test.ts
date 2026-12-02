@@ -80,6 +80,18 @@ describe('Гостевой аккаунт и сейв', () => {
     expect((await bad({ revision: 0 })).statusCode).toBe(400);
   });
 
+  it('сейв будущего формата не принимается (T-607)', async () => {
+    const { app, auth } = await setup();
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/api/save',
+      headers: auth,
+      payload: { save: { version: 99 }, revision: 0 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'unsupported_version', serverVersion: 1 });
+  });
+
   it('сейвы разных аккаунтов не пересекаются; удаление — новая игра', async () => {
     const { app, auth } = await setup();
     await app.inject({

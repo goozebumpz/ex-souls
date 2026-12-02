@@ -1,7 +1,13 @@
 import { defaultGameConfig } from '@ex-souls/shared/config/gameConfig.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.ts';
-import { activeConfig, ensureDefaultConfig, publishConfig } from '../config/store.ts';
+import {
+  activateConfig,
+  activeConfig,
+  ensureDefaultConfig,
+  listConfigs,
+  publishConfig,
+} from '../config/store.ts';
 import { openDatabase } from '../db/database.ts';
 import { migrateToLatest } from '../db/migrations.ts';
 
@@ -21,6 +27,23 @@ afterEach(async () => {
 });
 
 describe('Конфиг игры на сервере', () => {
+  it('откат: активной становится старая версия, история не меняется', async () => {
+    const { app, db } = await setup();
+    await ensureDefaultConfig(db, NOW);
+    const data = defaultGameConfig();
+    (data.locations.village as { energyCost: number }).energyCost = 99;
+    await publishConfig(db, data, 'ошибка баланса', NOW);
+    expect(await activateConfig(db, 1)).toBe(true);
+    expect(await activateConfig(db, 42)).toBe(false);
+    const res = (await app.inject({ method: 'GET', url: '/api/config' })).json();
+    expect(res.version).toBe(1);
+    expect(res.data.locations.village.energyCost).toBe(15);
+    expect((await listConfigs(db)).map((c) => [c.version, c.active])).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+  });
+
   it('первый запуск: версия 1 — значения из кода; повтор ничего не создаёт', async () => {
     const { db } = await setup();
     expect(await activeConfig(db)).toBeNull();
