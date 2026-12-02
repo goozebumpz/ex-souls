@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Equipment } from '../items/Equipment.ts';
 import { Inventory } from '../items/Inventory.ts';
-import { dropInventoryOnDeath, entryTerms } from './corpse.ts';
+import { dropInventoryOnDeath, EMPTY_SNAPSHOT, entryTerms } from './corpse.ts';
 
 describe('dropInventoryOnDeath', () => {
   it('весь инвентарь вылазки уходит в труп, инвентарь пустеет', () => {
@@ -18,7 +18,7 @@ describe('dropInventoryOnDeath', () => {
         { id: 'wood', count: 20 },
         { id: 'wood', count: 5 },
       ],
-      snapshot: { chests: [], deadMobs: [] },
+      snapshot: EMPTY_SNAPSHOT,
     });
     expect(inv.usedSlots).toBe(0);
   });
@@ -51,7 +51,7 @@ describe('entryTerms', () => {
     x: 0,
     y: 0,
     stacks: [{ id: 'herb' as const, count: 1 }],
-    snapshot: { chests: [], deadMobs: [] },
+    snapshot: EMPTY_SNAPSHOT,
   };
 
   it('без трупа — обычный вход за энергию', () => {

@@ -9,6 +9,20 @@ export interface LocationSnapshot {
   chests: (Stack[] | null)[];
   /** Убитые мобы. */
   deadMobs: number[];
+  /** Сид вариантов содержимого и была ли ночь на входе: забег повторяет тот же набор (T-501). */
+  seed: number | null;
+  night: boolean;
+  /** Лут на земле: выпавший с мобов и выброшенный. */
+  piles: PileState[];
+  /** Костры, у которых уже отдыхали. */
+  bonfiresUsed: number[];
+}
+
+export interface PileState {
+  x: number;
+  y: number;
+  name: string;
+  stacks: Stack[];
 }
 
 /** Труп игрока: инвентарь вылазки на месте смерти (PRD §4). */
@@ -20,7 +34,14 @@ export interface CorpseState {
   snapshot: LocationSnapshot;
 }
 
-export const EMPTY_SNAPSHOT: LocationSnapshot = { chests: [], deadMobs: [] };
+export const EMPTY_SNAPSHOT: LocationSnapshot = {
+  chests: [],
+  deadMobs: [],
+  seed: null,
+  night: false,
+  piles: [],
+  bonfiresUsed: [],
+};
 
 /**
  * Смерть: весь инвентарь вылазки переходит в труп, инвентарь пустеет. Экипировка не трогается.

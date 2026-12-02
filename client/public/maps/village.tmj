@@ -10,7 +10,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 4,
- "nextobjectid": 22,
+ "nextobjectid": 23,
  "layers": [
   {
    "id": 1,
@@ -4168,6 +4168,11 @@
        "name": "type",
        "type": "string",
        "value": "husk"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "patrol"
       }
      ]
     },
@@ -4187,6 +4192,11 @@
        "name": "type",
        "type": "string",
        "value": "husk"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "patrol"
       }
      ]
     },
@@ -4244,6 +4254,11 @@
        "name": "type",
        "type": "string",
        "value": "husk"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "patrol"
       }
      ]
     },
@@ -4339,6 +4354,11 @@
        "name": "table",
        "type": "string",
        "value": "chest_village"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "yard"
       }
      ]
     },
@@ -4358,6 +4378,11 @@
        "name": "table",
        "type": "string",
        "value": "chest_village"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "yard"
       }
      ]
     },
@@ -4396,6 +4421,11 @@
        "name": "table",
        "type": "string",
        "value": "chest_village_rare"
+      },
+      {
+       "name": "chance",
+       "type": "float",
+       "value": 0.6
       }
      ]
     },
@@ -4415,6 +4445,11 @@
        "name": "table",
        "type": "string",
        "value": "chest_village"
+      },
+      {
+       "name": "pool",
+       "type": "string",
+       "value": "yard"
       }
      ]
     },
@@ -4441,6 +4476,30 @@
      "width": 0,
      "x": 840,
      "y": 232
+    },
+    {
+     "height": 0,
+     "id": 22,
+     "name": "mob",
+     "point": true,
+     "properties": [
+      {
+       "name": "type",
+       "type": "string",
+       "value": "bellringer"
+      },
+      {
+       "name": "night",
+       "type": "bool",
+       "value": true
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 648,
+     "y": 408
     }
    ]
   }

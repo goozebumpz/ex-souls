@@ -29,6 +29,7 @@ import { input } from '../input/index.ts';
 import { isItemId } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { LOCATIONS, type LocationId, locationInfo } from '../locations/config.ts';
+import { newSeed, rollVariant, seededRng, type VariantTags } from '../locations/variant.ts';
 import { isLootTableId, LOOT_TABLES, rollLoot } from '../loot/tables.ts';
 import { isMobType, MOB_TYPES } from '../mobs/types.ts';
 import { plagueStage, scaleMob, stageEffects } from '../plague/stage.ts';
@@ -70,6 +71,13 @@ export abstract class ExplorationScene extends Phaser.Scene {
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
   private chests: Chest[] = [];
+  /** Индекс сундука в шаблоне карты (часть точек вариант не включил). */
+  private chestIndex: number[] = [];
+  /** Вариант вылазки (PRD §9.1): сид и ночь на входе; какие мобы и сундуки есть. */
+  private variantSeed = 0;
+  private variantNight = false;
+  private mobsIncluded: boolean[] = [];
+  private chestsIncluded: boolean[] = [];
   private nodes: ResourceNodeView[] = [];
   private plots: PlotView[] = [];
   /** Цели-действия для «Взаимодействия»: узлы ресурсов, сейф. */
@@ -95,6 +103,26 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return false;
   }
 
+  /** Ключ Tiled-карты; локации берут его из конфига. */
+  protected tilemapKey(): string {
+    return this.mapKey();
+  }
+
+  /**
+   * Вариант содержимого (PRD §9.1): обычный вход — новый бросок, забег за вещами — тот же
+   * сид и та же ночь, что при смерти, поэтому мобы и сундуки на тех же местах.
+   */
+  private rollVariant(): void {
+    const snap = this.runSnapshot();
+    this.variantSeed = snap?.seed ?? newSeed();
+    this.variantNight = snap ? snap.night : nightFactor(clock.now()) >= 0.5;
+    const rng = seededRng(this.variantSeed);
+    const pools = locationInfo(this.mapKey())?.pools ?? {};
+    const tags = (list: { tags: VariantTags }[]) => list.map((s) => s.tags);
+    this.mobsIncluded = rollVariant(tags(this.world.mobs), pools, rng, this.variantNight);
+    this.chestsIncluded = rollVariant(tags(this.world.chests), pools, rng, this.variantNight);
+  }
+
   /** Снимок локации с трупом, если это забег за вещами в неё. */
   private runSnapshot(): LocationSnapshot | null {
     const corpse = session.corpse;
@@ -104,7 +132,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   create(): void {
     fadeIn(this);
     this.plague = plagueStage(clock.now());
-    this.world = createWorld(this, this.mapKey());
+    this.world = createWorld(this, this.tilemapKey());
+    this.rollVariant();
     this.player = new Player(this, this.world.spawn.x, this.world.spawn.y);
     this.physics.add.collider(this.player, this.world.walls);
 
@@ -135,6 +164,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
     this.plots = this.spawnPlots();
     this.bonfires = this.spawnBonfires();
+    this.restoreGround();
     this.actionables = [
       ...this.nodes,
       ...safes,
@@ -285,12 +315,26 @@ export abstract class ExplorationScene extends Phaser.Scene {
     return true;
   }
 
-  /** Что зачищено к моменту смерти: открытые сундуки и убитые мобы (PRD §4). */
+  /** Состояние к моменту смерти (PRD §4): вариант, сундуки, убитые мобы, лут на земле, костры. */
   private snapshotLocation(): LocationSnapshot {
     const alive = new Set(this.mobs.filter((m) => m.isAlive()).map((m) => m.spawnIndex));
+    const chests: (Stack[] | null)[] = this.world.chests.map(() => null);
+    this.chests.forEach((c, k) => {
+      const i = this.chestIndex[k];
+      if (i !== undefined) chests[i] = c.snapshot();
+    });
     return {
-      chests: this.chests.map((c) => c.snapshot()),
-      deadMobs: this.world.mobs.map((_, i) => i).filter((i) => !alive.has(i)),
+      chests,
+      deadMobs: this.world.mobs
+        .map((_, i) => i)
+        .filter((i) => this.mobsIncluded[i] && !alive.has(i)),
+      seed: this.variantSeed,
+      night: this.variantNight,
+      piles: this.interactables
+        .filter((p): p is LootPile => p instanceof LootPile && !p.destroyed)
+        .map((p) => p.state())
+        .filter((p) => p.stacks.length > 0),
+      bonfiresUsed: this.bonfires.flatMap((b, i) => (b.used ? [i] : [])),
     };
   }
 
@@ -507,14 +551,25 @@ export abstract class ExplorationScene extends Phaser.Scene {
 
   private spawnChests(): Chest[] {
     const snapshot = this.runSnapshot();
-    return this.world.chests.map(({ pos, table }, i) => {
+    this.chestIndex = [];
+    return this.world.chests.flatMap(({ pos, table }, i) => {
       if (!isLootTableId(table))
         throw new Error(`Unknown loot table "${table}" on map "${this.mapKey()}"`);
+      if (!this.chestsIncluded[i]) return [];
       const chest = new Chest(this, pos.x, pos.y, table);
       // Забег за вещами: сундук в том же состоянии, что при смерти.
       if (snapshot) chest.restore(snapshot.chests[i] ?? null);
-      return chest;
+      this.chestIndex.push(i);
+      return [chest];
     });
+  }
+
+  /** Забег за вещами: лут на земле и догоревшие костры — как при смерти. */
+  private restoreGround(): void {
+    const snapshot = this.runSnapshot();
+    if (!snapshot) return;
+    for (const pile of snapshot.piles) this.spawnPile(pile.x, pile.y, pile.stacks, pile.name);
+    for (const i of snapshot.bonfiresUsed) this.bonfires[i]?.burnDown();
   }
 
   private spawnPile(x: number, y: number, stacks: Stack[], name?: string): void {
@@ -609,7 +664,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     const dead = new Set(this.runSnapshot()?.deadMobs ?? []);
     return this.world.mobs.flatMap(({ pos, type }, i) => {
       if (!isMobType(type)) throw new Error(`Unknown mob type "${type}" on map "${this.mapKey()}"`);
-      return dead.has(i)
+      return dead.has(i) || !this.mobsIncluded[i]
         ? []
         : [new Mob(this, pos.x, pos.y, scaleMob(MOB_TYPES[type], this.plague), ctx, i)];
     });

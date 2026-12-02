@@ -33,6 +33,11 @@ export class LocationScene extends ExplorationScene {
     return this.locationId;
   }
 
+  /** Шаблон локации — карта из её конфига. */
+  protected tilemapKey(): string {
+    return locationInfo(this.locationId)?.map ?? this.locationId;
+  }
+
   create(): void {
     super.create();
     const name = locationInfo(this.locationId)?.name ?? this.locationId;

@@ -31,6 +31,10 @@ export interface LocationInfo {
   playable: boolean;
   /** Может ли прийти Безликий (PRD §5.4: не на арене босса). */
   faceless: boolean;
+  /** Ключ Tiled-карты (`maps/<map>.tmj`) — шаблон локации. */
+  map: string;
+  /** Варианты (PRD §9.1): сколько точек появляется из каждой группы `pool` шаблона. */
+  pools: Record<string, number>;
 }
 
 /** Локации MVP (PRD §3, §9.3). Позже — конфиг с сервера и редактор в админке (T-501, T-702). */
@@ -45,6 +49,8 @@ export const LOCATIONS = {
     unlock: { kind: 'always' },
     playable: true,
     faceless: true,
+    map: 'village',
+    pools: { yard: 2, patrol: 2 },
   },
   swamp: {
     name: 'Болота',
@@ -56,6 +62,8 @@ export const LOCATIONS = {
     unlock: { kind: 'always' },
     playable: false,
     faceless: true,
+    map: 'swamp',
+    pools: {},
   },
   crypt: {
     name: 'Временный склеп',
@@ -67,6 +75,8 @@ export const LOCATIONS = {
     unlock: { kind: 'dailyWindow', startHourUtc: 18, hours: 3 },
     playable: false,
     faceless: true,
+    map: 'crypt',
+    pools: {},
   },
   arena: {
     name: 'Арена: Чумной хранитель',
@@ -78,6 +88,8 @@ export const LOCATIONS = {
     unlock: { kind: 'item', item: 'crypt_seal' },
     playable: false,
     faceless: false,
+    map: 'arena',
+    pools: {},
   },
 } satisfies Record<string, LocationInfo>;
 

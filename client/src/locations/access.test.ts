@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CorpseState } from '../death/corpse.ts';
+import { type CorpseState, EMPTY_SNAPSHOT } from '../death/corpse.ts';
 import type { ItemId } from '../items/catalog.ts';
 import { type AccessContext, checkUnlock, locationAccess } from './access.ts';
 import { LOCATIONS } from './config.ts';
@@ -25,7 +25,7 @@ const corpseIn = (locationId: string): CorpseState => ({
   x: 0,
   y: 0,
   stacks: [{ id: 'wood', count: 1 }],
-  snapshot: { chests: [], deadMobs: [] },
+  snapshot: EMPTY_SNAPSHOT,
 });
 
 describe('checkUnlock', () => {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, TILE_SIZE } from '../config.ts';
-import { MAP_KEYS, TILESET_TEXTURE } from '../world/World.ts';
+import { LOCATION_IDS, LOCATIONS } from '../locations/config.ts';
+import { HOME_MAP, TILESET_TEXTURE } from '../world/World.ts';
 import { SceneKey } from './keys.ts';
 
 /** Загрузка ассетов с полосой прогресса и генерация текстур-плейсхолдеров. */
@@ -21,7 +22,9 @@ export class BootScene extends Phaser.Scene {
     });
 
     this.load.image(TILESET_TEXTURE, 'tilesets/placeholder.png');
-    for (const key of MAP_KEYS) {
+    // Дом и карты играбельных локаций из конфига (позже — конфиг с сервера, T-604).
+    const playable = LOCATION_IDS.filter((id) => LOCATIONS[id].playable);
+    for (const key of [HOME_MAP, ...playable.map((id) => LOCATIONS[id].map)]) {
       this.load.tilemapTiledJSON(key, `maps/${key}.tmj`);
     }
     // Спрайты и звуки — T-006.

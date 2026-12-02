@@ -1,4 +1,4 @@
-import type { CorpseState, LocationSnapshot } from '../death/corpse.ts';
+import type { CorpseState, LocationSnapshot, PileState } from '../death/corpse.ts';
 import type { EnergySave } from '../energy/Energy.ts';
 import type { FoodBuffSave } from '../food/FoodBuff.ts';
 import type { GardenSave } from '../home/Garden.ts';
@@ -94,7 +94,18 @@ function validItem(value: unknown, kind?: 'weapon' | 'armor' | 'rune'): ItemId |
   return !kind || item(value).kind === kind ? value : null;
 }
 
-function validCorpse(value: unknown): CorpseState | null {
+function validPile(value: unknown): PileState[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const p = value as Partial<PileState>;
+  if (typeof p.x !== 'number' || typeof p.y !== 'number') return [];
+  const stacks = Array.isArray(p.stacks)
+    ? p.stacks.map(validSlot).filter((s): s is Stack => s !== null)
+    : [];
+  if (stacks.length === 0) return [];
+  return [{ x: p.x, y: p.y, name: typeof p.name === 'string' ? p.name : 'Добыча', stacks }];
+}
+
+export function validCorpse(value: unknown): CorpseState | null {
   if (typeof value !== 'object' || value === null) return null;
   const c = value as Partial<CorpseState>;
   if (typeof c.locationId !== 'string' || typeof c.x !== 'number' || typeof c.y !== 'number') {
@@ -113,6 +124,12 @@ function validCorpse(value: unknown): CorpseState | null {
       : [],
     deadMobs: Array.isArray(snap?.deadMobs)
       ? snap.deadMobs.filter((i): i is number => Number.isInteger(i))
+      : [],
+    seed: Number.isInteger(snap?.seed) ? (snap?.seed as number) : null,
+    night: snap?.night === true,
+    piles: Array.isArray(snap?.piles) ? snap.piles.flatMap(validPile) : [],
+    bonfiresUsed: Array.isArray(snap?.bonfiresUsed)
+      ? snap.bonfiresUsed.filter((i): i is number => Number.isInteger(i))
       : [],
   };
   return { locationId: c.locationId, x: c.x, y: c.y, stacks, snapshot };

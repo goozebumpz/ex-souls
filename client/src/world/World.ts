@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
+import type { VariantTags } from '../locations/variant.ts';
 import { NavGrid } from './NavGrid.ts';
 
 /** Имя тайлсета в Tiled-картах и ключ его текстуры (загружается в BootScene). */
 export const TILESET_NAME = 'placeholder';
 export const TILESET_TEXTURE = 'tiles-placeholder';
 
-/** Карты, которые знает клиент (до загрузки конфига с сервера — T-501). */
-export const MAP_KEYS = ['home', 'village'] as const;
-export type MapKey = (typeof MAP_KEYS)[number];
+/** Карта дома; карты локаций берутся из их конфига (`LocationInfo.map`). */
+export const HOME_MAP = 'home';
 
 export interface Exit {
   area: Phaser.Geom.Rectangle;
@@ -19,12 +19,15 @@ export interface MobSpawn {
   pos: Phaser.Math.Vector2;
   /** Тип моба из свойства `type` (по умолчанию husk). */
   type: string;
+  /** Теги варианта: `pool`, `chance`, `night` (см. locations/variant.ts). */
+  tags: VariantTags;
 }
 
 export interface ChestSpawn {
   pos: Phaser.Math.Vector2;
   /** Таблица дропа из свойства `table`. */
   table: string;
+  tags: VariantTags;
 }
 
 export interface NodeSpawn {
@@ -136,12 +139,14 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
       .map((o) => ({
         pos: new Phaser.Math.Vector2(o.x, o.y),
         type: String(readProperty(o, 'type') ?? 'husk'),
+        tags: readTags(o),
       })),
     chests: objects
       .filter((o) => o.name === 'chest')
       .map((o) => ({
         pos: new Phaser.Math.Vector2(o.x, o.y),
         table: String(readProperty(o, 'table') ?? 'chest_village'),
+        tags: readTags(o),
       })),
     nodes: objects
       .filter((o) => o.name === 'node')
@@ -169,6 +174,17 @@ export function hasLineOfSight(
     if (tile?.properties?.opaque) return false;
   }
   return true;
+}
+
+/** Теги варианта из свойств объекта: `pool` (строка), `chance` (0…1), `night` (bool). */
+function readTags(obj: Phaser.Types.Tilemaps.TiledObject): VariantTags {
+  const tags: VariantTags = {};
+  const pool = readProperty(obj, 'pool');
+  if (typeof pool === 'string' && pool) tags.pool = pool;
+  const chance = readProperty(obj, 'chance');
+  if (typeof chance === 'number') tags.chance = chance;
+  if (readProperty(obj, 'night') === true) tags.night = true;
+  return tags;
 }
 
 function readProperty(obj: Phaser.Types.Tilemaps.TiledObject, name: string): unknown {

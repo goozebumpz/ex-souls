@@ -29,7 +29,7 @@ export interface BonfireHandlers {
 export class BonfireView extends Phaser.GameObjects.Sprite implements Actionable {
   private readonly handlers: BonfireHandlers;
   private readonly glow: Phaser.GameObjects.Arc;
-  private used = false;
+  used = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, handlers: BonfireHandlers) {
     super(scene, x, y, 'block');
@@ -50,6 +50,12 @@ export class BonfireView extends Phaser.GameObjects.Sprite implements Actionable
       yoyo: true,
       repeat: -1,
     });
+  }
+
+  /** Забег за вещами: у этого костра уже отдыхали. */
+  burnDown(): void {
+    this.used = true;
+    this.setTint(EMBERS);
   }
 
   /** Игрок у огня: Безликий сюда не подходит (PRD §5.4). */

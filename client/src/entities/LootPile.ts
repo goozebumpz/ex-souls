@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { COLORS } from '../config.ts';
+import type { PileState } from '../death/corpse.ts';
 import { item } from '../items/catalog.ts';
 import type { Stack } from '../items/Inventory.ts';
 import { LootContainer } from '../loot/LootContainer.ts';
@@ -9,7 +10,7 @@ const SIZE = 6;
 
 /**
  * Предметы на земле: выпали с моба или выброшены игроком. Исчезает, когда опустеет.
- * Ограничение: живёт, пока игрок в локации; при выходе пропадает — сохранение в T-501/T-206.
+ * Обычный вход — локация заново; при смерти кучки попадают в снимок для забега за вещами.
  */
 export class LootPile implements Interactable {
   readonly x: number;
@@ -33,6 +34,16 @@ export class LootPile implements Interactable {
     this.shape = scene.add.rectangle(x, y, SIZE, SIZE, color).setDepth(4);
     // Мерцание, чтобы лут было видно на земле.
     scene.tweens.add({ targets: this.glow, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+  }
+
+  /** Что лежит — для снимка локации при смерти. */
+  state(): PileState {
+    return {
+      x: this.x,
+      y: this.y,
+      name: this.name,
+      stacks: this.container.stacks.map((s) => ({ ...s })),
+    };
   }
 
   prompt(): string | null {
