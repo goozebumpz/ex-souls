@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PlayerCombat } from '../combat/PlayerCombat.ts';
-import { canRevive, REVIVE_GRACE_MS, revivalLimit } from './revival.ts';
+import { canRevive, coinRevivePrice, REVIVE_GRACE_MS, revivalLimit } from './revival.ts';
 
 describe('Талисман воскрешения', () => {
   it('лимит за вылазку по сложности: 3/2/1/1, дома — нет', () => {
@@ -25,6 +25,18 @@ describe('Талисман воскрешения', () => {
     expect(c.receiveHit(30, { x: 1, y: 0 })).toBe('evaded');
     c.update(REVIVE_GRACE_MS, IDLE);
     expect(c.receiveHit(30, { x: 1, y: 0 })).toBe('hit');
+  });
+});
+
+describe('Воскрешение за монеты', () => {
+  it('только в очень сложных локациях и после талисмана', () => {
+    expect(coinRevivePrice(3, 1, 0)).toBeNull();
+    expect(coinRevivePrice(4, 0, 0)).toBeNull();
+    expect(coinRevivePrice(4, 1, 0)).toBe(300);
+  });
+
+  it('цена удваивается: 300, 600, 1200', () => {
+    expect([0, 1, 2].map((paid) => coinRevivePrice(4, 1, paid))).toEqual([300, 600, 1200]);
   });
 });
 

@@ -6,7 +6,13 @@ import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
 import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.ts';
 import { dropInventoryOnDeath, type LocationSnapshot } from '../death/corpse.ts';
-import { canRevive, REVIVE_GRACE_MS, REVIVE_HP_RATIO, revivalLimit } from '../death/revival.ts';
+import {
+  canRevive,
+  coinRevivePrice,
+  REVIVE_GRACE_MS,
+  REVIVE_HP_RATIO,
+  revivalLimit,
+} from '../death/revival.ts';
 import type { Actionable } from '../entities/Actionable.ts';
 import { BONFIRE, BonfireView } from '../entities/BonfireView.ts';
 import { Chest } from '../entities/Chest.ts';
@@ -101,6 +107,8 @@ export abstract class ExplorationScene extends Phaser.Scene {
   private dying = false;
   /** Сколько раз талисман поднял игрока в этой вылазке (лимит по сложности, PRD §4). */
   private revivalsUsed = 0;
+  /** Платных воскрешений в этой вылазке: цена удваивается (PRD §4). */
+  private paidRevives = 0;
   /** Эта смерть заменила непобранные останки. */
   private lostOldCorpse = false;
   private prompt!: Phaser.GameObjects.Text;
@@ -194,6 +202,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
     this.spawnCorpse();
     this.dying = false;
     this.revivalsUsed = 0;
+    this.paidRevives = 0;
     const obstacles = [
       ...dummies,
       ...this.sparrings,
@@ -236,6 +245,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Seeds);
       this.scene.stop(SceneKey.Journal);
       this.scene.stop(SceneKey.Merchant);
+      this.scene.stop(SceneKey.ReviveOffer);
       this.scene.stop(SceneKey.LocationSelect);
       session.modalOpen = false;
       // Смена сцены (выход, смерть) — сохраняемся.
@@ -319,6 +329,48 @@ export abstract class ExplorationScene extends Phaser.Scene {
    */
   private die(): void {
     if (this.tryRevive()) return;
+    if (this.offerCoinRevive()) return;
+    this.finishDeath();
+  }
+
+  /**
+   * Воскрешение за монеты (PRD §4): в очень сложной локации, когда талисман уже использован,
+   * и только если монет хватает. Игра на паузе, пока игрок решает.
+   */
+  private offerCoinRevive(): boolean {
+    if (this.hudMode() !== 'sortie') return false;
+    const difficulty = locationInfo(this.mapKey())?.difficulty ?? 0;
+    const price = coinRevivePrice(difficulty, this.revivalsUsed, this.paidRevives);
+    if (price === null || session.coins < price) return false;
+    this.dying = true;
+    session.modalOpen = true;
+    this.scene.stop(SceneKey.Inventory);
+    this.scene.stop(SceneKey.Loot);
+    this.scene.launch(SceneKey.ReviveOffer, {
+      price,
+      coins: session.coins,
+      onAccept: () => {
+        this.scene.resume();
+        session.coins -= price;
+        this.paidRevives++;
+        session.modalOpen = false;
+        this.dying = false;
+        this.player.combat.revive(REVIVE_HP_RATIO, REVIVE_GRACE_MS);
+        this.cameras.main.flash(250, 240, 220, 150);
+        this.hud.toast(`Монеты легли в грязь — ты снова на ногах (−${price})`, 3000);
+        session.persist();
+      },
+      onDecline: () => {
+        this.scene.resume();
+        this.finishDeath();
+      },
+    });
+    this.scene.pause();
+    return true;
+  }
+
+  /** Обычная смерть: труп, экран смерти, возрождение дома. */
+  private finishDeath(): void {
     this.dying = true;
     session.modalOpen = true;
     this.scene.stop(SceneKey.Inventory);

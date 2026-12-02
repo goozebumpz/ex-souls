@@ -20,3 +20,25 @@ export function revivalLimit(difficulty: number): number {
 export function canRevive(difficulty: number, usedThisSortie: number, talismans: number): boolean {
   return talismans > 0 && usedThisSortie < revivalLimit(difficulty);
 }
+
+/**
+ * Воскрешение за монеты (PRD §4): только в очень сложных локациях и только когда талисман уже
+ * использован (лимит исчерпан). Цена удваивается с каждым платным воскрешением за вылазку.
+ * Значения — из админки (T-704).
+ */
+export const COIN_REVIVE = {
+  minDifficulty: 4,
+  basePrice: 300,
+  multiplier: 2,
+};
+
+/** Цена следующего платного воскрешения; null — здесь за монеты не воскрешают. */
+export function coinRevivePrice(
+  difficulty: number,
+  talismanRevivalsUsed: number,
+  paidThisSortie: number,
+): number | null {
+  if (difficulty < COIN_REVIVE.minDifficulty) return null;
+  if (talismanRevivalsUsed < revivalLimit(difficulty)) return null;
+  return COIN_REVIVE.basePrice * COIN_REVIVE.multiplier ** paidThisSortie;
+}

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BOSSES } from '../boss/keeper.ts';
 import { COLORS, DEBUG, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { countIn } from '../crafting/craft.ts';
-import { revivalLimit } from '../death/revival.ts';
+import { COIN_REVIVE, revivalLimit } from '../death/revival.ts';
 import { facelessChance } from '../faceless/rules.ts';
 import { input } from '../input/index.ts';
 import { item } from '../items/catalog.ts';
@@ -234,7 +234,11 @@ function facelessLine(allowed: boolean, difficulty: number, stage: number): stri
 function revivalLine(difficulty: number): string {
   const limit = revivalLimit(difficulty);
   const have = session.inventory.count('revival_talisman');
-  return `Воскрешений талисманом: до ${limit} (с собой ${have})`;
+  const coins =
+    difficulty >= COIN_REVIVE.minDifficulty
+      ? `, дальше — за монеты от ${COIN_REVIVE.basePrice}`
+      : '';
+  return `Воскрешений талисманом: до ${limit} (с собой ${have})${coins}`;
 }
 
 /** «нужен ключ: …» / «откроется через 3:12:00». */
