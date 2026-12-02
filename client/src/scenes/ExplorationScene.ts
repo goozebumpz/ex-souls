@@ -5,6 +5,7 @@ import { isStationKind, STATIONS, type StationKind } from '../crafting/stations.
 import { dropInventoryOnDeath, type LocationSnapshot } from '../death/corpse.ts';
 import { canRevive, REVIVE_GRACE_MS, REVIVE_HP_RATIO, revivalLimit } from '../death/revival.ts';
 import type { Actionable } from '../entities/Actionable.ts';
+import { BONFIRE, BonfireView } from '../entities/BonfireView.ts';
 import { Chest } from '../entities/Chest.ts';
 import { Corpse } from '../entities/Corpse.ts';
 import { GardenView } from '../entities/GardenView.ts';
@@ -64,6 +65,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
   protected plague = 0;
   /** Безликий этой вылазки (PRD §5.4); дома — нет. */
   private faceless: FacelessDirector | null = null;
+  private bonfires: BonfireView[] = [];
   private interactables: Interactable[] = [];
   /** Выход, в зоне которого игрок стоит: переход срабатывает при входе в зону, а не каждый кадр. */
   private insideExit: Exit | null = null;
@@ -132,7 +134,15 @@ export abstract class ExplorationScene extends Phaser.Scene {
       (p) => new GardenView(this, p.x, p.y, (text) => this.hud.toast(text, 2000)),
     );
     this.plots = this.spawnPlots();
-    this.actionables = [...this.nodes, ...safes, ...benches, ...gardens, ...this.plots];
+    this.bonfires = this.spawnBonfires();
+    this.actionables = [
+      ...this.nodes,
+      ...safes,
+      ...benches,
+      ...gardens,
+      ...this.plots,
+      ...this.bonfires,
+    ];
     this.spawnCorpse();
     this.dying = false;
     this.revivalsUsed = 0;
@@ -144,6 +154,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
       ...safes,
       ...benches,
       ...gardens,
+      ...this.bonfires,
     ];
     this.physics.add.collider(this.player, [...obstacles, ...this.mobs]);
     this.physics.add.collider(this.mobs, [this.world.walls, ...obstacles]);
@@ -522,6 +533,28 @@ export abstract class ExplorationScene extends Phaser.Scene {
     );
   }
 
+  /** Костры (PRD §5.1): отдых снимает заражение и восполняет ману, огонь укрывает от Безликого. */
+  private spawnBonfires(): BonfireView[] {
+    return this.world.bonfires.map(
+      (p) =>
+        new BonfireView(this, p.x, p.y, {
+          startRest: (ms, onDone) => this.player.startAction(ms, onDone),
+          rested: () => {
+            const before = session.infection.current;
+            session.infection.reduce(BONFIRE.cleanse);
+            session.mana.set(session.mana.max);
+            const cured = Math.round(before - session.infection.current);
+            this.hud.toast(
+              cured > 0
+                ? `Чистый огонь: −${cured} заражения, мана полна`
+                : 'Чистый огонь: мана полна',
+              2500,
+            );
+          },
+        }),
+    );
+  }
+
   /** Придёт ли Безликий в эту вылазку и когда. `?debug&faceless` — через 12 с и днём. */
   private planFaceless(): FacelessDirector | null {
     const info = locationInfo(this.mapKey());
@@ -537,6 +570,7 @@ export abstract class ExplorationScene extends Phaser.Scene {
         walls,
         canSee: (a, b) => hasLineOfSight(walls, a, b),
         toast: (text, ms) => this.hud.toast(text, ms),
+        sheltered: (p) => this.bonfires.some((b) => b.shelters(p)),
         ignoreNight: forced,
       },
       spawnAt,

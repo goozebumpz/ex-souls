@@ -21,6 +21,8 @@ export interface FacelessHost {
   walls: Phaser.Tilemaps.TilemapLayer;
   canSee(from: Vector, to: Vector): boolean;
   toast(text: string, ms?: number): void;
+  /** Игрок у чистого огня (костёр): Безликий теряет его (PRD §5.4). */
+  sheltered(p: Vector): boolean;
   /** Отладка: появляться и днём. */
   ignoreNight?: boolean;
 }
@@ -34,7 +36,7 @@ type Phase =
 /**
  * Безликий (PRD §5.4): неубиваемый, приходит ночью. Сигнал за 10 с, появление вдали от игрока
  * в достижимом месте, погоня на 90% скорости бега, касания: первое калечит, второе убивает.
- * Уходит, потеряв игрока из виду на 30 с; спасение — выход из локации (его ведёт сцена).
+ * Уходит, потеряв игрока из виду на 30 с или у костра; спасение — выход из локации (его ведёт сцена).
  * Урон и магия по нему не проходят: он не в списке целей сцены.
  */
 export class FacelessDirector {
@@ -108,6 +110,11 @@ export class FacelessDirector {
 
     if (player.health.dead) {
       sprite.setVelocity(0, 0);
+      return;
+    }
+    // У костра — отступает: чистый огонь он не выносит.
+    if (this.host.sheltered(target)) {
+      this.vanish('Безликий отступил от огня.');
       return;
     }
     // Потерял из виду на 30 с — уходит.

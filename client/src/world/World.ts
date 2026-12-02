@@ -60,6 +60,8 @@ export interface World {
   gardens: Phaser.Math.Vector2[];
   /** Грядки в порядке открытия уровнями постройки. */
   plots: Phaser.Math.Vector2[];
+  /** Костры с чистым огнём (в локациях). */
+  bonfires: Phaser.Math.Vector2[];
   /** Сетка проходимости для поиска пути мобов. */
   nav: NavGrid;
 }
@@ -122,6 +124,7 @@ export function createWorld(scene: Phaser.Scene, key: string): World {
     safes: points('safe'),
     gardens: points('garden'),
     plots: points('plot'),
+    bonfires: points('bonfire'),
     stations: objects
       .filter((o) => o.name === 'station')
       .map((o) => ({
