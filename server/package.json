@@ -4,9 +4,19 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@ex-souls/shared": "workspace:*"
+    "@ex-souls/shared": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.8",
+    "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15"
   }
 }

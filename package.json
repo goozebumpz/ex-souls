@@ -4,12 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @ex-souls/client dev",
+    "dev": "pnpm --parallel --filter @ex-souls/client --filter @ex-souls/server dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:client": "pnpm --filter @ex-souls/client dev",
+    "dev:server": "pnpm --filter @ex-souls/server dev"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

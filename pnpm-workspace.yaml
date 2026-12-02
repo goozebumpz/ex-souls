@@ -3,3 +3,7 @@ packages:
   - server
   - admin
   - shared
+
+# Нативные модули, которым разрешена сборка при установке (pnpm 10 по умолчанию запрещает).
+onlyBuiltDependencies:
+  - better-sqlite3
