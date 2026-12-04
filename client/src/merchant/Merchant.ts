@@ -1,6 +1,7 @@
 import { dayIndex } from '@ex-souls/shared/home/HomeState.ts';
 import { type ItemId, item } from '@ex-souls/shared/items/catalog.ts';
 import { Inventory } from '@ex-souls/shared/items/Inventory.ts';
+import type { MerchantSave } from '@ex-souls/shared/save/format.ts';
 import { countIn, takeFrom } from '../crafting/craft.ts';
 
 /** Товар торговца: цена и сколько можно купить в день (PRD §10: ограниченные по дням товары). */
@@ -97,11 +98,7 @@ export type MerchantId = keyof typeof MERCHANTS;
 /** Сколько монет за день можно выручить продажей — сток против инфляции (PRD §10). */
 export const SELL_DAILY_CAP = 250;
 
-export interface MerchantSave {
-  day: number;
-  bought: Record<string, number>;
-  sold: number;
-}
+export type { MerchantSave };
 
 export type BuyCheck =
   | { ok: true }

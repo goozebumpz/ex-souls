@@ -1,9 +1,9 @@
+import { CROPS, type CropKind, HARVEST_MS, rollHarvest } from '@ex-souls/shared/home/crops.ts';
 import { item } from '@ex-souls/shared/items/catalog.ts';
 import Phaser from 'phaser';
 import { COLORS } from '../config.ts';
 import { countIn, takeFrom } from '../crafting/craft.ts';
 import { GARDEN_PLOTS_BY_LEVEL } from '../home/buildings.ts';
-import { CROPS, type CropKind, HARVEST_MS, rollHarvest } from '../home/crops.ts';
 import { session } from '../state/session.ts';
 import { clock } from '../time/clock.ts';
 import { floatText } from '../ui/floatText.ts';

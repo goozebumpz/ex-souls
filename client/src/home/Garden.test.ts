@@ -1,5 +1,5 @@
+import { CROPS, rollHarvest } from '@ex-souls/shared/home/crops.ts';
 import { describe, expect, it } from 'vitest';
-import { CROPS, rollHarvest } from './crops.ts';
 import { Garden } from './Garden.ts';
 
 const GROW = CROPS.turnip.growMs;

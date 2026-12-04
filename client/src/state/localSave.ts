@@ -1,9 +1,4 @@
-import type { CorpseState } from '@ex-souls/shared/death/corpse.ts';
-import type { EnergySave } from '@ex-souls/shared/energy/Energy.ts';
-import type { FoodBuffSave } from '@ex-souls/shared/food/FoodBuff.ts';
-import type { HomeSave } from '@ex-souls/shared/home/HomeState.ts';
-import type { ItemId } from '@ex-souls/shared/items/catalog.ts';
-import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
+import type { PlayerSave, SaveData } from '@ex-souls/shared/save/format.ts';
 import {
   type ProgressSave,
   validCorpse,
@@ -18,48 +13,12 @@ export type { ProgressSave };
 export { validCorpse };
 
 import { migrateSave, SAVE_VERSION } from '@ex-souls/shared/save/migrations.ts';
-import type { GardenSave } from '../home/Garden.ts';
-import type { MerchantSave } from '../merchant/Merchant.ts';
-
-/** Игрок: инвентарь вылазки, экипировка, быстрые слоты, останки. */
-export interface PlayerSave {
-  inventory: (Stack | null)[];
-  weapon: ItemId | null;
-  armor: ItemId | null;
-  /** Слоты рун (PRD §8); нет в старых сейвах. */
-  runes: (ItemId | null)[];
-  quick: (ItemId | null)[];
-  quickSelected: number;
-  corpse: CorpseState | null;
-}
 
 /**
- * Временное локальное сохранение (localStorage) до серверных сейвов (T-603).
- * Хранилище может быть недоступно или содержать мусор — тогда битые части игнорируются.
+ * Локальная копия сейва (кеш сервера, T-603). Формат — общий: `SaveData` (shared/save/format.ts).
  */
-export interface LocalSave {
-  version: number;
-  energy?: EnergySave;
-  home?: HomeSave;
-  /** Слоты сейфа (null — пустой). */
-  safe?: (Stack | null)[];
-  /** Нет — новая игра: выдаётся стартовый набор. */
-  player?: PlayerSave;
-  /** Уровни построек дома (0 — не построено). */
-  buildings?: Record<string, number>;
-  /** Посадки на грядках; битые записи отбрасывает `Garden`. */
-  garden?: GardenSave;
-  /** Баф от еды; битый отбрасывает `FoodBuff`. */
-  foodBuff?: FoodBuffSave | null;
-  /** Прогресс мира: побеждённые боссы и моменты побед (откат стадии чумы, PRD §5.2). */
-  progress?: ProgressSave;
-  /** Найденные записки (журнал, PRD §11). */
-  journal?: string[];
-  /** Кошелёк (PRD §10). */
-  coins?: number;
-  /** Дневные лимиты торговца. */
-  merchant?: MerchantSave;
-}
+export type LocalSave = SaveData;
+export type { PlayerSave };
 
 const KEY = 'ex-souls.save.v1';
 

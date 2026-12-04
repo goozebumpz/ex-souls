@@ -7,6 +7,7 @@ import {
   revivalLimit,
 } from '@ex-souls/shared/death/revival.ts';
 import { isResourceKind } from '@ex-souls/shared/home/config.ts';
+import type { CropKind } from '@ex-souls/shared/home/crops.ts';
 import { isItemId, item } from '@ex-souls/shared/items/catalog.ts';
 import type { Stack } from '@ex-souls/shared/items/Inventory.ts';
 import { nextWindowStart } from '@ex-souls/shared/locations/access.ts';
@@ -51,7 +52,6 @@ import { StationView } from '../entities/StationView.ts';
 import { TrainingDummy } from '../entities/TrainingDummy.ts';
 import { FacelessDirector } from '../faceless/FacelessDirector.ts';
 import { planFaceless } from '../faceless/rules.ts';
-import type { CropKind } from '../home/crops.ts';
 import { ratePerSecForMinutes } from '../infection/Infection.ts';
 import { input } from '../input/index.ts';
 import { MERCHANTS, type MerchantId } from '../merchant/Merchant.ts';

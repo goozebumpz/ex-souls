@@ -76,11 +76,12 @@ export const LOCATIONS = {
     pools: {},
   },
   crypt: {
-    name: 'Временный склеп',
+    // Имена — по лору (lore.md); «временный» — тип локации (окно раз в сутки), а не название.
+    name: 'Склеп Золы',
     difficulty: 3,
     energyCost: 40,
     risk: 0.35,
-    reward: 'печать склепа (ключ к арене), Зольный клинок, руны',
+    reward: 'печать склепа (ключ к храму Колодца), Зольный клинок, руны',
     infectionMinutesToFull: 7,
     unlock: { kind: 'dailyWindow', startHourUtc: 18, hours: 3 },
     playable: true,
@@ -89,7 +90,7 @@ export const LOCATIONS = {
     pools: { nave: 2, side: 1 },
   },
   arena: {
-    name: 'Арена: Чумной хранитель',
+    name: 'Храм Колодца Леса',
     // PRD §3: арена — 3–4; очень сложная: 1 талисман, дальше — воскрешение за монеты (§4).
     difficulty: 4,
     energyCost: 45,

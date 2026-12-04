@@ -1,13 +1,7 @@
-import { CROPS, type CropKind, isCropKind } from './crops.ts';
+import { CROPS, type CropKind, isCropKind } from '@ex-souls/shared/home/crops.ts';
+import type { GardenSave, PlotSave } from '@ex-souls/shared/save/format.ts';
 
-export interface PlotSave {
-  crop: CropKind;
-  /** Когда посажено (мс): рост считается от него, поэтому идёт и офлайн. */
-  plantedAt: number;
-}
-
-/** Грядка → что на ней растёт. Пустые грядки в сейве не хранятся. */
-export type GardenSave = Record<string, PlotSave>;
+export type { GardenSave, PlotSave };
 
 export type PlotStage =
   | { kind: 'empty' }
