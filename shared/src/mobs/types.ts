@@ -78,7 +78,8 @@ export const MOB_TYPES = {
     infection: [5, 8],
     name: 'Оболочка',
     hp: 40,
-    damage: 12,
+    // PRD §6: игрок (HP 100) умирает от 7–8 пропущенных ударов — 14 даёт 8, и со стартовой курткой тоже.
+    damage: 14,
     color: 0x7d8c6a,
     size: 12,
     patrolSpeed: 28,
@@ -107,7 +108,8 @@ export const MOB_TYPES = {
     patrolRadius: 32,
     aggroRadius: 70,
     attack: { kind: 'melee', range: 24, reach: 34, halfAngle: 1.5 },
-    windupMs: 650,
+    // PRD §6: анонс удара 300–500 мс — громила на верхней границе (медленный, но читаемый).
+    windupMs: 500,
     recoverMs: 800,
     cooldownMs: 900,
     stunMs: 2000,
