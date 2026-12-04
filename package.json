@@ -11,10 +11,12 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "dev:client": "pnpm --filter @ex-souls/client dev",
-    "dev:server": "pnpm --filter @ex-souls/server dev"
+    "dev:server": "pnpm --filter @ex-souls/server dev",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
+    "@playwright/test": "^1.65.2",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   }

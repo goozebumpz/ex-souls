@@ -25,3 +25,7 @@ dist-ssr
 
 # Локальная база сервера (SQLite)
 server/data/
+
+# Playwright
+test-results/
+playwright-report/

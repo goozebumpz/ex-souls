@@ -1,5 +1,5 @@
 import { locationInfo } from '@ex-souls/shared/locations/config.ts';
-import { COLORS, GAME_WIDTH } from '../config.ts';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config.ts';
 import { input } from '../input/index.ts';
 import type { Sortie } from '../net/sortie.ts';
 import type { HudMode } from '../ui/Hud.ts';
@@ -9,6 +9,9 @@ import { ExplorationScene } from './ExplorationScene.ts';
 import { type LocationSceneData, SceneKey } from './keys.ts';
 
 /** Локация вылазки. Движок локаций из конфига — T-501. */
+/** Подсказка управления на входе — над быстрыми слотами (их подписи — на y ≈ 234). */
+const CONTROLS_HINT_Y = GAME_HEIGHT - 46;
+
 export class LocationScene extends ExplorationScene {
   private locationId = '';
   private corpseRun = false;
@@ -50,7 +53,8 @@ export class LocationScene extends ExplorationScene {
     const name = locationInfo(this.locationId)?.name ?? this.locationId;
     fadeAreaTitle(this, addText(this, GAME_WIDTH / 2, 14, name, { size: 16, hud: true }));
     // Под названием: внизу слева — быстрые слоты.
-    const hint = addText(this, GAME_WIDTH / 2, 50, '', {
+    // Внизу, над быстрыми слотами: верх экрана занят HUD (энергия, чума, день/ночь, знамение).
+    const hint = addText(this, GAME_WIDTH / 2, CONTROLS_HINT_Y, '', {
       color: COLORS.textDim,
       hud: true,
     });

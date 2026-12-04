@@ -135,7 +135,8 @@ export class Hud {
     this.buffText = fixed(
       addText(scene, X, mode === 'sortie' ? 36 : 30, '', { originX: 0, color: COLORS.accent }),
     );
-    this.toastText = fixed(addText(scene, GAME_WIDTH / 2, 70, '', { hud: true }))
+    // Под правой колонкой HUD дома (последняя строка — знамение, y = 71).
+    this.toastText = fixed(addText(scene, GAME_WIDTH / 2, 96, '', { hud: true }))
       .setWordWrapWidth(360)
       .setAlign('center')
       .setAlpha(0);
